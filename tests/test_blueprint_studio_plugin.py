@@ -80,6 +80,40 @@ def test_router_exposes_the_run_route():
     assert "/run" in paths
 
 
+def test_run_handler_threads_steps_and_emit_paths(tmp_path, monkeypatch):
+    """The /run handler must forward the UI's steps + emit_paths to access.registry.run
+    (not silently default to steps=5 / no emit_paths, which produced empty 5-step runs)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from vivarium_workbench.api.deps import get_workspace
+    from vivarium_workbench.plugins.access import _RegistryRun
+
+    captured = {}
+
+    def fake_run(self, composite, params=None, *, steps=5, emit_paths=None):
+        captured.update(composite=composite, params=params, steps=steps, emit_paths=emit_paths)
+        return {"run_id": "r-test"}
+
+    monkeypatch.setattr(_RegistryRun, "run", fake_run)
+
+    mod = _load_plugin_module()
+    app = FastAPI()
+    app.state.plugin_capabilities = {"blueprint-studio": ["registry:run", "runs.db:read"]}
+    app.dependency_overrides[get_workspace] = lambda: tmp_path
+    app.include_router(mod.router, prefix="/api/plugins/blueprint-studio")
+
+    r = TestClient(app).post(
+        "/api/plugins/blueprint-studio/run",
+        json={"composite": "c1", "steps": 60, "overrides": {"a": 1}, "emit_paths": ["x/y"]},
+    )
+    assert r.status_code == 200, r.text
+    assert captured["composite"] == "c1"
+    assert captured["params"] == {"a": 1}
+    assert captured["steps"] == 60
+    assert captured["emit_paths"] == ["x/y"]
+
+
 def test_run_route_is_gated_by_registry_run_capability(tmp_path):
     """Served through plugin_access: without registry:run there is no access.registry.run."""
     from vivarium_workbench.plugins.access import PluginAccess

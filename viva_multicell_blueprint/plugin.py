@@ -46,6 +46,8 @@ def run(body: dict, access: PluginAccess = Depends(plugin_access(PLUGIN_NAME))) 
     if not composite:
         return JSONResponse({"error": "a composite id is required"}, status_code=400)
     overrides: Optional[dict] = body.get("overrides") or None
+    steps = int(body.get("steps") or 5)
+    emit_paths = body.get("emit_paths")  # the Studio sends a list; forward as-is (or None)
 
     registry = getattr(access, "registry", None)
     runner = getattr(registry, "run", None)
@@ -56,7 +58,7 @@ def run(body: dict, access: PluginAccess = Depends(plugin_access(PLUGIN_NAME))) 
             status_code=403,
         )
     try:
-        return runner(composite, params=overrides)
+        return runner(composite, params=overrides, steps=steps, emit_paths=emit_paths)
     except Exception as exc:  # run_composite failures surface as RuntimeError
         return JSONResponse({"error": str(exc)}, status_code=500)
 
