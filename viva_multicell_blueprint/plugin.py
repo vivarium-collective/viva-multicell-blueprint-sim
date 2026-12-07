@@ -1,0 +1,76 @@
+"""Blueprint Studio as a first-class vivarium-workbench plugin.
+
+Blueprint Studio is a self-contained page (``blueprint_studio_static/blueprint_studio.html``)
+for filling in a backend-neutral blueprint, picking a mechanics engine (CPM / vertex /
+center-based / particle), and running it — results land in the workbench Simulations DB.
+This module contributes it to the workbench as a rail EXTENSIONS panel plus one
+capability-gated run route, replacing the old ``workbench_viewers.get_viewers`` launcher
+(an Explore-tab card anchored to a specific study) and its reliance on the core
+``/api/composite-test-run`` endpoint.
+
+IMPORT-LIGHT CONTRACT (load-bearing): this module imports ONLY stdlib, ``fastapi``, and
+``vivarium_workbench.plugins``. It must NOT import heavy siblings (``.composites``,
+``.compile``, the engines) nor trigger the package ``__init__`` (which eagerly imports the
+skimage/CPM/tyssue stack). That is what lets the workbench load the plugin without the
+simulator's full runtime, and lets the repo's tests load this file directly via
+``importlib`` without the engine stack. Keep the router defined inline here — importing a
+sibling module (e.g. ``from viva_multicell_blueprint.api import router``) would fire the
+heavy package ``__init__`` and break both.
+"""
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+
+from vivarium_workbench.plugins import WorkbenchPlugin
+from vivarium_workbench.plugins.access import PluginAccess, plugin_access
+
+PLUGIN_NAME = "blueprint-studio"
+
+router = APIRouter()
+
+
+@router.post("/run")
+def run(body: dict, access: PluginAccess = Depends(plugin_access(PLUGIN_NAME))) -> Any:
+    """Run a composite for Blueprint Studio — the capability-gated replacement for the
+    core ``/api/composite-test-run`` endpoint.
+
+    Served at ``/api/plugins/blueprint-studio/run``. Forwards to ``access.registry.run``,
+    which exists ONLY because this plugin declared the ``registry:run`` capability; the
+    accessor is a thin wrapper over the same ``cli_runs.run_composite`` seam the core
+    endpoint uses. Body: ``{composite|id, overrides?, steps?, emit_paths?, label?}``.
+    """
+    composite = str(body.get("composite") or body.get("id") or "").strip()
+    if not composite:
+        return JSONResponse({"error": "a composite id is required"}, status_code=400)
+    overrides: Optional[dict] = body.get("overrides") or None
+
+    registry = getattr(access, "registry", None)
+    runner = getattr(registry, "run", None)
+    if runner is None:
+        # The plugin is not enabled with registry:run — gated out by the contract.
+        return JSONResponse(
+            {"error": "this plugin is not granted the registry:run capability"},
+            status_code=403,
+        )
+    try:
+        return runner(composite, params=overrides)
+    except Exception as exc:  # run_composite failures surface as RuntimeError
+        return JSONResponse({"error": str(exc)}, status_code=500)
+
+
+class BlueprintStudioPlugin(WorkbenchPlugin):
+    """Contributes Blueprint Studio to the workbench: a rail EXTENSIONS panel and a
+    capability-gated run route."""
+
+    name = PLUGIN_NAME
+
+    def register(self, reg) -> None:
+        reg.capabilities(["registry:run", "runs.db:read"])
+        reg.static_dir("blueprint_studio_static")
+        reg.ui("blueprint_studio_static/plugin.json")
+        reg.api_router(router)
+        # The run route starts a simulation — keep it off the in-app AI agent's tool surface.
+        reg.ai_excluded(["/run"])

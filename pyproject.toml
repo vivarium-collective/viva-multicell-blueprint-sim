@@ -68,6 +68,13 @@ workspace = [
 [project.scripts]
 multicell-blueprint = "viva_multicell_blueprint.cli.__main__:main"
 
+# Blueprint Studio ships as a first-class vivarium-workbench plugin. The workbench
+# discovers it via this entry-point and loads it when the serving workspace enables
+# `blueprint-studio` (workspace.yaml `plugins:` or VIVARIUM_WORKBENCH_PLUGINS). The
+# target module (plugin.py) is import-light, so this does not pull the engine stack.
+[project.entry-points."vivarium_workbench.plugins"]
+blueprint-studio = "viva_multicell_blueprint.plugin:BlueprintStudioPlugin"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
