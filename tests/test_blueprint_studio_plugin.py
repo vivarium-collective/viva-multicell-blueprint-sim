@@ -15,6 +15,15 @@ from pathlib import Path
 
 import pytest
 
+# plugin.py imports the workbench plugin contract (vivarium_workbench) and FastAPI —
+# the workspace framework, which the simulator is import-light against and does NOT
+# depend on at runtime (it lives in the optional `[workspace]` extra, not `[dev]`).
+# Skip this module where the framework is absent (the lean default CI that installs
+# only `.[dev]`); it runs wherever the framework is present (`.[workspace]`, a dev
+# machine, or the vivarium-workbench repo's own suite, which gates the same contract).
+pytest.importorskip("vivarium_workbench", reason="needs the workbench framework (.[workspace] extra)")
+pytest.importorskip("fastapi", reason="plugin router needs FastAPI (installed with the workbench)")
+
 PLUGIN_PY = Path(__file__).resolve().parent.parent / "viva_multicell_blueprint" / "plugin.py"
 
 
