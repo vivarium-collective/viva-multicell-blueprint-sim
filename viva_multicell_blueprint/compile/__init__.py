@@ -32,6 +32,11 @@ def compile(blueprint, backend: str = "cpm", options=None, video_out=None) -> di
         import dataclasses
         merged = {**(blueprint.mechanics_mapping or {}), **options.as_mechanics_mapping()}
         blueprint = dataclasses.replace(blueprint, mechanics_mapping=merged)
+    # Slab engine (layered slab domain, faithful field/rule/immune mechanism): same
+    # one-blueprint / one-mechanics-node architecture, its own shared-mechanism nodes.
+    from .slab import compile_slab, is_slab
+    if is_slab(blueprint):
+        return compile_slab(blueprint, backend=backend)
     return assemble(
         blueprint, builders.build_mechanics(blueprint, backend),
         video_out=video_out, backend=backend,

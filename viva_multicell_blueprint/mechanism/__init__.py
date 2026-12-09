@@ -22,6 +22,11 @@ from viva_multicell_blueprint.mechanism.immune import ImmuneRecruitmentProcess
 from viva_multicell_blueprint.mechanism.rules import RulesProcess
 from viva_multicell_blueprint.mechanism.subcellular import SubcellularProcess
 from viva_multicell_blueprint.mechanism.systemic_ode import SystemicODEProcess
+# slab engine (faithful layered-slab mechanism; compile/slab.py)
+from viva_multicell_blueprint.mechanism.slab_fields import SlabFieldProcess
+from viva_multicell_blueprint.mechanism.vector_rules import VectorRulesProcess
+from viva_multicell_blueprint.mechanism.hybrid_immune import HybridImmuneODEProcess
+from viva_multicell_blueprint.mechanism.halt import HaltStep
 
 __all__ = [
     "CellActuationMergeStep",
@@ -38,4 +43,8 @@ __all__ = [
     "SystemicODEProcess",
     "ImmuneRecruitmentProcess",
     "SubcellularProcess",
+    "SlabFieldProcess",
+    "VectorRulesProcess",
+    "HybridImmuneODEProcess",
+    "HaltStep",
 ]

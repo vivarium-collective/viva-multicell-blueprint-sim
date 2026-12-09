@@ -14,7 +14,8 @@ build with "no link found at address".
 from __future__ import annotations
 
 from viva_multicell_blueprint.backends.cpm_backend import CPMBackend
+from viva_multicell_blueprint.backends.cpm_slab_backend import CPMSlabBackend
 from viva_multicell_blueprint.backends.munk_backend import MunkBackend
 from viva_multicell_blueprint.backends.vertex_backend import VertexBackend
 
-__all__ = ["CPMBackend", "VertexBackend", "MunkBackend"]
+__all__ = ["CPMBackend", "CPMSlabBackend", "VertexBackend", "MunkBackend"]
