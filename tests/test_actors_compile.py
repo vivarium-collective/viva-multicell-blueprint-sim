@@ -115,3 +115,47 @@ def test_recruited_keeps_existing_systemic_ode():
     r = actors_to_blueprint([Actor.from_dict({"actor": "m", "type_name": "M", "size": 25,
         "capabilities": [{"verb": "recruited", "lineage": "macrophage"}]})], env)
     assert r.blueprint["systemic_ode"]["params"] == {"sentinel": 1}
+
+
+def _rec(name, tn, lineage, **extra):
+    return Actor.from_dict({"actor": name, "type_name": tn, "size": 25,
+                            "capabilities": [{"verb": "recruited", "lineage": lineage, **extra}]})
+
+
+def test_recruited_is_idempotent():
+    env = {**ENV, "initial_state": {"cells": [], "extra_blocks": [
+        {"type": "M", "shape": [1, 1], "spacing": 1.0}]}}
+    actors = [_rec("m", "M", "macrophage"), _rec("k", "K", "nk")]
+    once = actors_to_blueprint(actors, env).blueprint
+    twice = actors_to_blueprint(actors, once).blueprint
+    assert twice["initial_state"]["extra_blocks"] == once["initial_state"]["extra_blocks"]
+    assert twice["immune"] == once["immune"]
+    assert len(once["initial_state"]["extra_blocks"]) == 3  # 1 foreign preserved + 2 latent
+    assert once["initial_state"]["extra_blocks"][0] == {"type": "M", "shape": [1, 1], "spacing": 1.0}
+
+
+def test_stale_immune_types_dropped_when_actor_removed():
+    once = actors_to_blueprint([_rec("m", "M", "macrophage")], ENV).blueprint
+    again = actors_to_blueprint([_rec("k", "K", "nk")], once).blueprint
+    assert again["immune"]["types"] == {"nk_inflow": "K"}
+    assert [b["type"] for b in again["initial_state"]["extra_blocks"]] == ["K"]
+
+
+def test_recruited_pools_for_different_lineages_do_not_overlap():
+    r = actors_to_blueprint([_rec("m", "M", "macrophage"), _rec("k", "K", "nk")], ENV)
+    o = [tuple(b["origin"]) for b in r.blueprint["initial_state"]["extra_blocks"]]
+    assert len(set(o)) == 2
+
+
+def test_recruited_same_lineage_twice_is_defined():
+    r = actors_to_blueprint([_rec("a", "M1", "macrophage"), _rec("b", "M2", "macrophage")], ENV)
+    assert len(r.blueprint["initial_state"]["extra_blocks"]) == 2  # both pools placed, not clobbered
+    assert r.blueprint["immune"]["types"]["macrophage_inflow"] == "M2"  # last actor wins
+
+
+def test_recruited_latent_pool_override_and_bad_value():
+    r = actors_to_blueprint([_rec("m", "M", "macrophage", latent_pool={"count": 3, "origin": [7, 9]})], ENV)
+    b = r.blueprint["initial_state"]["extra_blocks"][0]
+    assert b["shape"] == [3, 1] and b["origin"] == [7.0, 9.0]
+    bad = actors_to_blueprint([_rec("m", "M", "macrophage", latent_pool={"count": "x"})], ENV)
+    assert any("latent_pool" in d["message"] for d in bad.diagnostics)

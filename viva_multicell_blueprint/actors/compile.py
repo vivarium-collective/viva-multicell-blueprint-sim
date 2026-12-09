@@ -22,6 +22,7 @@ MEDIUM = "medium"
 LINEAGES = {"macrophage": "M", "nk": "K", "cd8": "E"}
 DEFAULT_PRICE_ODE = yaml.safe_load(
     (Path(__file__).parent / "templates" / "price_ode.default.yaml").read_text())["price_ode"]
+_LATENT_TAG = "actor_latent"  # marks actor-generated latent blocks (regenerated each compile)
 _DEFAULT_POOL = {"count": 4, "margin": 2}
 # verb -> (field list key, parameter holding the value)
 _FIELD_VERBS = {
@@ -79,10 +80,21 @@ def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> N
         return
     bp.setdefault("immune", {}).setdefault("types", {})[f"{lineage}_inflow"] = actor.type_name
     pool = {**_DEFAULT_POOL, **(cap.get("latent_pool") or {})}
-    margin = float(pool["margin"])
-    bp.setdefault("initial_state", {}).setdefault("extra_blocks", []).append({
-        "type": actor.type_name, "shape": [int(pool["count"]), 1],
-        "origin": [margin, margin], "spacing": 1.0, "size": float(actor.size)})
+    init = bp.setdefault("initial_state", {})
+    blocks = init.setdefault("extra_blocks", [])
+    try:
+        count = int(pool["count"])
+        margin = float(pool["margin"])
+        slot = sum(1 for b in blocks if b.get(_LATENT_TAG))
+        origin = [float(v) for v in pool["origin"]] if "origin" in pool else [margin, margin + 2.0 * slot]
+        if count < 1 or len(origin) != 2:
+            raise ValueError("count must be >= 1 and origin a 2-vector")
+    except (TypeError, ValueError, KeyError) as e:
+        _diag(diags, "error", path, f"recruited: bad latent_pool {cap.get('latent_pool')!r}: {e}")
+        return
+    bp.setdefault("immune", {}).setdefault("types", {})[f"{lineage}_inflow"] = actor.type_name
+    blocks.append({"type": actor.type_name, "shape": [count, 1], "origin": origin,
+                   "spacing": 1.0, "size": float(actor.size), _LATENT_TAG: True})
     if not bp.get("systemic_ode"):
         bp["systemic_ode"] = {"params": copy.deepcopy(DEFAULT_PRICE_ODE)}
         _diag(diags, "warning", path,
@@ -150,6 +162,21 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
             _diag(diags, "error", f"actors/{a.actor}", f"duplicate type_name {a.type_name!r}")
         else:
             type_names.append(a.type_name)
+
+    # latent pools + actor-contributed immune.types are actor-owned: strip, then regenerate
+    init0 = bp.get("initial_state")
+    if isinstance(init0, dict) and init0.get("extra_blocks"):
+        init0["extra_blocks"] = [b for b in init0["extra_blocks"] if not b.get(_LATENT_TAG)]
+        if not init0["extra_blocks"]:
+            del init0["extra_blocks"]
+    imm = bp.get("immune")
+    if isinstance(imm, dict) and isinstance(imm.get("types"), dict):
+        for lin in LINEAGES:
+            imm["types"].pop(f"{lin}_inflow", None)
+        if not imm["types"]:
+            del imm["types"]
+        if not imm:
+            del bp["immune"]
 
     fields = {f["name"]: f for f in bp.get("fields") or []}
     for f in fields.values():
