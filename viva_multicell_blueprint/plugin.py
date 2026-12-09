@@ -63,6 +63,61 @@ def run(body: dict, access: PluginAccess = Depends(plugin_access(PLUGIN_NAME))) 
         return JSONResponse({"error": str(exc)}, status_code=500)
 
 
+def _unsafe_id(actor_id: Any) -> bool:
+    """True if an actor id could escape the actors dir (``save_actor`` writes ``{id}.yaml``)."""
+    s = str(actor_id)
+    return (not s) or "/" in s or "\\" in s or ".." in s
+
+
+@router.get("/actors")
+def list_actors_route() -> Any:
+    """Starter templates + workspace-library actors (summaries)."""
+    from viva_multicell_blueprint import actors  # lazy: keep module scope import-light
+
+    return actors.list_actors()
+
+
+@router.get("/actors/{actor_id}")
+def get_actor_route(actor_id: str) -> Any:
+    from viva_multicell_blueprint import actors
+
+    try:
+        return actors.load_actor(actor_id).to_dict()
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc.args[0]) if exc.args else "not found"}, status_code=404)
+
+
+@router.post("/actors/{actor_id}")
+def save_actor_route(actor_id: str, body: dict) -> Any:
+    """Save an actor to the workspace library. Both the URL id and the body's ``actor`` id
+    are validated — ``save_actor`` names the file from the body's id."""
+    from viva_multicell_blueprint import actors
+
+    if _unsafe_id(actor_id) or _unsafe_id(body.get("actor", "")):
+        return JSONResponse({"error": "invalid actor id"}, status_code=400)
+    try:
+        actor = actors.Actor.from_dict(body)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc.args[0])}, status_code=400)
+    return {"saved": str(actors.save_actor(actor))}
+
+
+@router.post("/compile")
+def compile_route(body: dict) -> Any:
+    """Compile actors + environment to a flat_v1 blueprint YAML plus diagnostics."""
+    import yaml
+
+    from viva_multicell_blueprint import actors
+
+    try:
+        parsed = [actors.Actor.from_dict(a) for a in body.get("actors") or []]
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc.args[0])}, status_code=400)
+    result = actors.actors_to_blueprint(parsed, body.get("environment"))
+    return {"yaml": yaml.safe_dump(result.blueprint, sort_keys=False),
+            "diagnostics": result.diagnostics}
+
+
 class BlueprintStudioPlugin(WorkbenchPlugin):
     """Contributes Blueprint Studio to the workbench: a rail EXTENSIONS panel and a
     capability-gated run route."""
