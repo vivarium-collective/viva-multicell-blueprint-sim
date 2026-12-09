@@ -1,0 +1,10 @@
+actor: cytotoxic_lymphocyte
+label: Cytotoxic lymphocyte (CD8)
+type_name: CD8
+size: 25
+capabilities:
+- verb: kills
+  target: I
+  rate_expr: '0.4'
+- verb: recruited
+  lineage: cd8
