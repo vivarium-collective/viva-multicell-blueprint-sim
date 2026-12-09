@@ -8,13 +8,21 @@ Merge semantics: ``domain``, field definitions, ``initial_state``, mechanics and
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 from dataclasses import dataclass, field
+
+import yaml
 
 from ..blueprint.schema import validate_blueprint
 from ..blueprint.v2 import normalize_to_flat
 from .model import Actor
 
 MEDIUM = "medium"
+# lineage -> engine active-type letter (the inflow key is f"{lineage}_inflow")
+LINEAGES = {"macrophage": "M", "nk": "K", "cd8": "E"}
+DEFAULT_PRICE_ODE = yaml.safe_load(
+    (Path(__file__).parent / "templates" / "price_ode.default.yaml").read_text())["price_ode"]
+_DEFAULT_POOL = {"count": 4, "margin": 2}
 # verb -> (field list key, parameter holding the value)
 _FIELD_VERBS = {
     "chemotaxis": ("chemotaxis", "strength"),
@@ -60,6 +68,25 @@ def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> N
     else:
         rules.append({"type": "transition", "from": actor.type_name, "to": cap["to"],
                       "rate_expr": cap["rate_expr"]})
+
+
+def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> None:
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    lineage = cap.get("lineage")
+    if lineage not in LINEAGES:
+        _diag(diags, "error", path,
+              f"recruited: unknown lineage {lineage!r} (expected one of {sorted(LINEAGES)})")
+        return
+    bp.setdefault("immune", {}).setdefault("types", {})[f"{lineage}_inflow"] = actor.type_name
+    pool = {**_DEFAULT_POOL, **(cap.get("latent_pool") or {})}
+    margin = float(pool["margin"])
+    bp.setdefault("initial_state", {}).setdefault("extra_blocks", []).append({
+        "type": actor.type_name, "shape": [int(pool["count"]), 1],
+        "origin": [margin, margin], "spacing": 1.0, "size": float(actor.size)})
+    if not bp.get("systemic_ode"):
+        bp["systemic_ode"] = {"params": copy.deepcopy(DEFAULT_PRICE_ODE)}
+        _diag(diags, "warning", path,
+              "recruited: environment has no systemic_ode; Compile supplied the default price_ode params")
 
 
 def _adhesion_rows(actors: list[Actor], type_names: list[str], diags: list) -> list[dict]:
@@ -142,7 +169,7 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
             elif verb in ("kills", "becomes"):
                 _rule_verb(a, cap, rules, diags, i)
             elif verb == "recruited":
-                continue  # handled by recruitment (Task 3)
+                _recruit_verb(a, cap, bp, diags, i)
             else:
                 _diag(diags, "error", f"actors/{a.actor}/capabilities/{i}", f"unknown verb {verb!r}")
 

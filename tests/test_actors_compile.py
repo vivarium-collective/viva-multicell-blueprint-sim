@@ -56,9 +56,10 @@ def test_adhesion_keywords_expand_and_dedupe():
     assert not [d for d in r.diagnostics if d["severity"] == "error"]
 
 
-def test_recruited_is_ignored():
+def test_recruited_without_lineage_is_a_diagnostic():
     r = actors_to_blueprint([_a(capabilities=[{"verb": "recruited", "x": 1}])], ENV)
-    assert not [d for d in r.diagnostics if d["severity"] == "error"]
+    assert any("lineage" in d["message"] for d in r.diagnostics)
+    assert "immune" not in r.blueprint
 
 
 def test_compile_is_idempotent():
@@ -92,3 +93,25 @@ def test_dangling_field_reference_is_a_diagnostic():
 def test_compiled_blueprint_validates():
     r = actors_to_blueprint([_a(type_name="H", capabilities=[{"verb": "becomes", "to": "I", "rate_expr": "beta*V"}])], ENV)
     assert [d for d in r.diagnostics if d["severity"] == "error"] == []
+
+
+def test_recruited_emits_immune_types_and_injects_ode():
+    r = actors_to_blueprint([Actor.from_dict({"actor": "m", "type_name": "M", "size": 25,
+        "capabilities": [{"verb": "recruited", "lineage": "macrophage"}]})], ENV)
+    assert r.blueprint["immune"]["types"]["macrophage_inflow"] == "M"
+    assert r.blueprint["systemic_ode"]["params"]
+    assert any("systemic_ode" in d["message"].lower() for d in r.diagnostics)
+    assert any(b.get("type") == "M" for b in r.blueprint["initial_state"].get("extra_blocks", []))
+
+
+def test_recruited_unknown_lineage_is_a_diagnostic():
+    r = actors_to_blueprint([Actor.from_dict({"actor": "x", "type_name": "X", "size": 25,
+        "capabilities": [{"verb": "recruited", "lineage": "eosinophil"}]})], ENV)
+    assert any("eosinophil" in d["message"] or "lineage" in d["message"] for d in r.diagnostics)
+
+
+def test_recruited_keeps_existing_systemic_ode():
+    env = {**ENV, "systemic_ode": {"params": {"sentinel": 1}}}
+    r = actors_to_blueprint([Actor.from_dict({"actor": "m", "type_name": "M", "size": 25,
+        "capabilities": [{"verb": "recruited", "lineage": "macrophage"}]})], env)
+    assert r.blueprint["systemic_ode"]["params"] == {"sentinel": 1}
