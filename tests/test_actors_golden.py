@@ -57,7 +57,7 @@ def test_sego_like_actors_compile_validate_and_build():
 
 
 def test_sego_like_blueprint_compiles_to_cpm_document():
-    from viva_multicell_blueprint.compile import compile_blueprint
+    from viva_multicell_blueprint.compile import compile as compile_blueprint
     bp = Blueprint.from_dict(actors_to_blueprint(SEGO_LIKE_ACTORS, SEGO_ENV).blueprint)
     doc = compile_blueprint(bp, backend="cpm")
     assert "state" in doc
