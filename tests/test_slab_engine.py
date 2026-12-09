@@ -140,7 +140,7 @@ def test_small_patch_runs_and_conserves_epithelium():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         r = run_slab(_bp_path(), scenario=scenario_overlay(patch_sites=40, seed=2),
-                     max_days=60 / 1440, record_every_mcs=20)
+                     max_days=60 / 1440, record_every_mcs=20, snapshot_days=(0, 30 / 1440))
     s = r["series"]
     n = r["n_epithelial"]
     assert n == 64
@@ -148,6 +148,11 @@ def test_small_patch_runs_and_conserves_epithelium():
     assert s["I"][0] == int(0.05 * 64)
     assert s["M_local"][-1] >= 1                     # macrophages seeded at the homeostatic level
     assert s["V"][-1] > 0                            # infected cells release virus
+    # a day-0 snapshot holds the initial configuration (taken after the first step)
+    snap0 = r["snapshots"][0]
+    assert snap0["t_days"] == 1 / 1440 and "epithelial" in snap0
+    assert int((snap0["epithelial"] > 0).sum()) > 0
+    assert len(r["snapshots"]) == 2
 
 
 def test_reference_ode_fig3_dead_cells():

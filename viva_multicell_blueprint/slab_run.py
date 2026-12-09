@@ -141,8 +141,10 @@ def run_slab(blueprint, *, scenario: dict | None = None, backend: str = "cpm",
         snaps.append(rec)
 
     record(0)
+    # The backend first emits its label grid during step 1, so a day-0 snapshot is
+    # taken after that step (t = 1 MCS, recorded as such) -- the initial configuration.
     if 0 in snap_mcs:
-        snapshot(0)
+        snap_mcs = sorted({1, *snap_mcs} - {0})
     stop_reason, t = None, 0
     for t in range(1, n_mcs + 1):
         comp.run(1.0)
