@@ -96,7 +96,7 @@ def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> N
     blocks.append({"type": actor.type_name, "shape": [count, 1], "origin": origin,
                    "spacing": 1.0, "size": float(actor.size), _LATENT_TAG: True})
     if not bp.get("systemic_ode"):
-        bp["systemic_ode"] = {"params": copy.deepcopy(DEFAULT_PRICE_ODE)}
+        bp["systemic_ode"] = {"model_ref": "price2015", "params": copy.deepcopy(DEFAULT_PRICE_ODE)}
         _diag(diags, "warning", path,
               "recruited: environment has no systemic_ode; Compile supplied the default price_ode params")
 
