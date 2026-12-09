@@ -1,0 +1,163 @@
+"""Compile actors (cells described by capabilities) into a flat_v1 blueprint.
+
+Merge semantics: ``domain``, field definitions, ``initial_state``, mechanics and
+``systemic_ode`` are preserved from the environment; actor-owned content
+(``cell_types``, ``adhesion``, ``rules`` and each field's per-type
+``chemotaxis``/``secretion``/``uptake``) is replaced, so compiling is idempotent.
+"""
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass, field
+
+from ..blueprint.schema import validate_blueprint
+from ..blueprint.v2 import normalize_to_flat
+from .model import Actor
+
+MEDIUM = "medium"
+# verb -> (field list key, parameter holding the value)
+_FIELD_VERBS = {
+    "chemotaxis": ("chemotaxis", "strength"),
+    "secretes": ("secretion", "rate"),
+    "consumes": ("uptake", "rate"),
+}
+_FIELD_LISTS = tuple(k for k, _ in _FIELD_VERBS.values())
+
+
+@dataclass
+class CompileResult:
+    blueprint: dict
+    diagnostics: list[dict] = field(default_factory=list)
+
+
+def _diag(diags: list, severity: str, path: str, message: str) -> None:
+    diags.append({"severity": severity, "path": path, "message": message})
+
+
+def _field_verb(actor: Actor, cap: dict, fields: dict, diags: list, idx: int) -> None:
+    list_key, value_key = _FIELD_VERBS[cap["verb"]]
+    name = cap.get("field")
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    if name not in fields:
+        _diag(diags, "error", path, f"{cap['verb']} references unknown field {name!r}")
+        return
+    if value_key not in cap:
+        _diag(diags, "error", path, f"{cap['verb']} on {name!r} needs {value_key!r}")
+        return
+    fields[name].setdefault(list_key, []).append({"type": actor.type_name, value_key: cap[value_key]})
+
+
+def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> None:
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    missing = [k for k in (("target", "rate_expr") if cap["verb"] == "kills" else ("to", "rate_expr"))
+               if k not in cap]
+    if missing:
+        _diag(diags, "error", path, f"{cap['verb']} missing {missing}")
+        return
+    if cap["verb"] == "kills":
+        rules.append({"type": "kill", "killer": actor.type_name, "target": cap["target"],
+                      "to": cap.get("to") or "D", "rate_expr": cap["rate_expr"]})
+    else:
+        rules.append({"type": "transition", "from": actor.type_name, "to": cap["to"],
+                      "rate_expr": cap["rate_expr"]})
+
+
+def _adhesion_rows(actors: list[Actor], type_names: list[str], diags: list) -> list[dict]:
+    """Symmetric, de-duplicated adhesion table. Explicit entries beat ``default``;
+    unequal reversed duplicates become an error diagnostic and the row is skipped."""
+    table: dict[frozenset, tuple[str, str, float]] = {}
+    explicit: set[frozenset] = set()
+
+    def put(a: str, b: str, strength: float, is_explicit: bool, owner: str) -> None:
+        key = frozenset((a, b))
+        if key in table:
+            # explicit entries run first, so a later default never overrides one (silent);
+            # explicit-vs-explicit and default-vs-default disagreements are conflicts.
+            if table[key][2] != strength and is_explicit == (key in explicit):
+                _diag(diags, "error", "adhesion",
+                      f"conflicting adhesion for {sorted(key)}: {table[key][2]} vs {strength} (actor {owner!r})")
+            return
+        table[key] = (a, b, strength)
+        if is_explicit:
+            explicit.add(key)
+
+    for is_explicit in (True, False):
+        for actor in actors:
+            me = actor.type_name
+            for target, strength in actor.adhesion.items():
+                if (target == "default") == is_explicit:
+                    continue
+                if target == "default":
+                    for other in type_names:
+                        if other != me:
+                            put(me, other, strength, False, actor.actor)
+                    continue
+                other = me if target == "self" else MEDIUM if target == "medium" else target
+                if other != MEDIUM and other not in type_names:
+                    _diag(diags, "error", "adhesion",
+                          f"actor {actor.actor!r} adhesion references unknown type {other!r}")
+                    continue
+                put(me, other, strength, True, actor.actor)
+    return [{"a": a, "b": b, "strength": st} for a, b, st in table.values()]
+
+
+def _placed_types(initial_state: dict) -> set[str]:
+    types: set[str] = set()
+    for c in initial_state.get("cells") or []:
+        types.add(c.get("type"))
+    for blk in [initial_state.get("block"), initial_state.get("infected_seed"),
+                *(initial_state.get("extra_blocks") or [])]:
+        if isinstance(blk, dict):
+            types.add(blk.get("type"))
+    types.discard(None)
+    return types
+
+
+def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) -> CompileResult:
+    bp = copy.deepcopy(normalize_to_flat(environment or {}))
+    diags: list[dict] = []
+
+    type_names: list[str] = []
+    for a in actors:
+        if a.type_name in type_names:
+            _diag(diags, "error", f"actors/{a.actor}", f"duplicate type_name {a.type_name!r}")
+        else:
+            type_names.append(a.type_name)
+
+    fields = {f["name"]: f for f in bp.get("fields") or []}
+    for f in fields.values():
+        for k in _FIELD_LISTS:
+            f.pop(k, None)
+
+    cell_types, rules = [], []
+    for a in actors:
+        ct = {"name": a.type_name, "target_size": a.size}
+        if a.mobile is not None:
+            ct["mobile"] = a.mobile
+        cell_types.append(ct)
+        for i, cap in enumerate(a.capabilities):
+            verb = cap.get("verb")
+            if verb in _FIELD_VERBS:
+                _field_verb(a, cap, fields, diags, i)
+            elif verb in ("kills", "becomes"):
+                _rule_verb(a, cap, rules, diags, i)
+            elif verb == "recruited":
+                continue  # handled by recruitment (Task 3)
+            else:
+                _diag(diags, "error", f"actors/{a.actor}/capabilities/{i}", f"unknown verb {verb!r}")
+
+    bp["cell_types"] = cell_types
+    bp["adhesion"] = _adhesion_rows(actors, type_names, diags)
+    bp["rules"] = rules
+    if not bp["adhesion"]:
+        del bp["adhesion"]
+    if not rules:
+        del bp["rules"]
+    if "fields" in bp:
+        bp["fields"] = list(fields.values())
+
+    for t in sorted(_placed_types(bp.get("initial_state") or {}) - set(type_names)):
+        _diag(diags, "error", "initial_state", f"initial_state places type {t!r} but no actor defines it")
+
+    diags.extend(validate_blueprint(bp))
+    return CompileResult(bp, diags)
