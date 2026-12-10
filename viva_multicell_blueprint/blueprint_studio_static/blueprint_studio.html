@@ -1266,6 +1266,19 @@ async function actorLift(){
 renderActors();
 actorFetchCatalog().catch(e=>actorMsg("error","load actors: "+e.message));  // populate the picker at load
 applyTemplate();   // load the default blueprint, render it, and lift its roster into the Actors panel
+
+// Report content height to the hosting panel (panel.js) so the iframe fills the
+// panel and grows with the content instead of clipping. Harmless in a standalone tab.
+(function(){
+  let _ph=null;
+  function postHeight(){ try{ parent.postMessage({type:"bp-studio-height",
+    height: Math.ceil(document.documentElement.scrollHeight)}, "*"); }catch(e){} }
+  function schedule(){ clearTimeout(_ph); _ph=setTimeout(postHeight, 80); }
+  window.addEventListener("load", schedule);
+  window.addEventListener("resize", schedule);
+  if(window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+  schedule();
+})();
 </script>
 </body>
 </html>
