@@ -43,10 +43,11 @@ def test_sego_like_actors_compile_validate_and_build():
     state = build_mechanism_state(bp)
     assert "immune" in state and "systemic_ode" in state
 
-    # latent pools are real: tagged extra_blocks present, tolerated, and instantiated
+    # latent pools are real: scaffolded extra_blocks present, schema-legal (no
+    # non-schema marker key), tolerated, and instantiated
     extras = r.blueprint["initial_state"]["extra_blocks"]
     assert {b["type"] for b in extras} == {"M", "NK", "CD8"}
-    assert all(b.get("actor_latent") for b in extras)
+    assert all("actor_latent" not in b for b in extras)
     cells = resolve_initial_state(bp)
     n_main = 36
     latent = cells[n_main:]

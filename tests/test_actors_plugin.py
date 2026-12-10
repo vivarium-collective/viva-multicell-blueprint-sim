@@ -61,6 +61,17 @@ def test_compile_route_returns_flat_yaml_and_diagnostics():
     assert "cell_types:" in out["yaml"] and isinstance(out["diagnostics"], list)
 
 
+def test_lift_route_reverse_lifts_roster():
+    bp = {"domain": {"extent_um": [20, 20], "grid_resolution_um": 1, "boundary": "noflux"},
+          "cell_types": [{"name": "H", "target_size": 25}],
+          "rules": [{"type": "transition", "from": "H", "to": "I", "rate_expr": "0.1"}]}
+    res = _client().post("/lift", json={"blueprint": bp})
+    assert res.status_code == 200, res.text
+    lifted = res.json()["actors"]
+    assert {a["type_name"] for a in lifted} == {"H"}
+    assert {"verb": "becomes", "to": "I", "rate_expr": "0.1"} in lifted[0]["capabilities"]
+
+
 def test_actors_route_lists_templates():
     res = _client().get("/actors")
     assert res.status_code == 200

@@ -119,6 +119,19 @@ def compile_route(body: dict) -> Any:
             "diagnostics": result.diagnostics}
 
 
+@router.post("/lift")
+def lift_route(body: dict) -> Any:
+    """Reverse-lift a blueprint's cell roster into editable actors (prefill)."""
+    from viva_multicell_blueprint import actors
+
+    try:
+        lifted = actors.blueprint_to_actors(body.get("blueprint") or body.get("environment"))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        msg = str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc)
+        return JSONResponse({"error": msg}, status_code=400)
+    return {"actors": [a.to_dict() for a in lifted]}
+
+
 class BlueprintStudioPlugin(WorkbenchPlugin):
     """Contributes Blueprint Studio to the workbench: a rail EXTENSIONS panel and a
     capability-gated run route."""

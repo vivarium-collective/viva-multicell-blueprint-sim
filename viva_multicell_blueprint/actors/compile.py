@@ -22,7 +22,6 @@ MEDIUM = "medium"
 LINEAGES = {"macrophage": "M", "nk": "K", "cd8": "E"}
 DEFAULT_PRICE_ODE = yaml.safe_load(
     (Path(__file__).parent / "templates" / "price_ode.default.yaml").read_text())["price_ode"]
-_LATENT_TAG = "actor_latent"  # marks actor-generated latent blocks (regenerated each compile)
 _DEFAULT_POOL = {"count": 4, "margin": 2}
 # verb -> (field list key, parameter holding the value)
 _FIELD_VERBS = {
@@ -78,22 +77,28 @@ def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> N
         _diag(diags, "error", path,
               f"recruited: unknown lineage {lineage!r} (expected one of {sorted(LINEAGES)})")
         return
+    imm = bp.setdefault("immune", {}).setdefault("types", {})
+    inflow_key = f"{lineage}_inflow"
+    # Preserve-first: if the environment already wires this lineage's recruitment
+    # (as a 'Start from' blueprint like Sego does), leave immune, the latent pool
+    # and systemic_ode exactly as authored. Only scaffold when they are absent.
+    if imm.get(inflow_key) == actor.type_name:
+        return
     pool = {**_DEFAULT_POOL, **(cap.get("latent_pool") or {})}
     init = bp.setdefault("initial_state", {})
     blocks = init.setdefault("extra_blocks", [])
     try:
         count = int(pool["count"])
         margin = float(pool["margin"])
-        slot = sum(1 for b in blocks if b.get(_LATENT_TAG))
-        origin = [float(v) for v in pool["origin"]] if "origin" in pool else [margin, margin + 2.0 * slot]
+        origin = [float(v) for v in pool["origin"]] if "origin" in pool else [margin, margin + 2.0 * len(blocks)]
         if count < 1 or len(origin) != 2:
             raise ValueError("count must be >= 1 and origin a 2-vector")
     except (TypeError, ValueError, KeyError) as e:
         _diag(diags, "error", path, f"recruited: bad latent_pool {cap.get('latent_pool')!r}: {e}")
         return
-    bp.setdefault("immune", {}).setdefault("types", {})[f"{lineage}_inflow"] = actor.type_name
+    imm[inflow_key] = actor.type_name
     blocks.append({"type": actor.type_name, "shape": [count, 1], "origin": origin,
-                   "spacing": 1.0, "size": float(actor.size), _LATENT_TAG: True})
+                   "spacing": 1.0, "size": float(actor.size)})
     if not bp.get("systemic_ode"):
         bp["systemic_ode"] = {"model_ref": "price2015", "params": copy.deepcopy(DEFAULT_PRICE_ODE)}
         _diag(diags, "warning", path,
@@ -162,21 +167,6 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         else:
             type_names.append(a.type_name)
 
-    # latent pools + actor-contributed immune.types are actor-owned: strip, then regenerate
-    init0 = bp.get("initial_state")
-    if isinstance(init0, dict) and init0.get("extra_blocks"):
-        init0["extra_blocks"] = [b for b in init0["extra_blocks"] if not b.get(_LATENT_TAG)]
-        if not init0["extra_blocks"]:
-            del init0["extra_blocks"]
-    imm = bp.get("immune")
-    if isinstance(imm, dict) and isinstance(imm.get("types"), dict):
-        for lin in LINEAGES:
-            imm["types"].pop(f"{lin}_inflow", None)
-        if not imm["types"]:
-            del imm["types"]
-        if not imm:
-            del bp["immune"]
-
     fields = {f["name"]: f for f in bp.get("fields") or []}
     for f in fields.values():
         for k in _FIELD_LISTS:
@@ -201,13 +191,37 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
 
     bp["cell_types"] = cell_types
     bp["adhesion"] = _adhesion_rows(actors, type_names, diags)
-    bp["rules"] = rules
+    # Preserve rules the actor model doesn't own (resistance/allee/recovery/…);
+    # regenerate only the kill/transition rules that actor capabilities author.
+    preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in ("kill", "transition")]
+    bp["rules"] = preserved_rules + rules
     if not bp["adhesion"]:
         del bp["adhesion"]
-    if not rules:
+    if not bp["rules"]:
         del bp["rules"]
     if "fields" in bp:
         bp["fields"] = list(fields.values())
+
+    # Reconcile recruitment with the roster: an ``<lineage>_inflow`` whose target
+    # type is no longer an actor is stale — drop it, and drop the matching
+    # fresh-scaffold latent pool (typed as that active type). Environment pools
+    # typed distinctly (e.g. Sego's ``CD8_latent``) are untouched.
+    imm = bp.get("immune")
+    if isinstance(imm, dict) and isinstance(imm.get("types"), dict):
+        active = set(type_names)
+        for key in [k for k in imm["types"] if isinstance(k, str) and k.endswith("_inflow")]:
+            stale_type = imm["types"][key]
+            if stale_type not in active:
+                del imm["types"][key]
+                init = bp.get("initial_state")
+                if isinstance(init, dict) and init.get("extra_blocks"):
+                    init["extra_blocks"] = [b for b in init["extra_blocks"] if b.get("type") != stale_type]
+                    if not init["extra_blocks"]:
+                        del init["extra_blocks"]
+        if not imm["types"]:
+            del imm["types"]
+        if not imm:
+            del bp["immune"]
 
     for t in sorted(_placed_types(bp.get("initial_state") or {}) - set(type_names)):
         _diag(diags, "error", "initial_state", f"initial_state places type {t!r} but no actor defines it")
