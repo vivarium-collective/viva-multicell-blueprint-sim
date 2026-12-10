@@ -1,19 +1,54 @@
 """``fateful_consensus``: the grand-unification showpiece — a tri-coupled consensus tissue
-(CPM + vertex + munk) where each cell runs an ODE metabolism → MaBoSS fate chain driven by its
+(CPM + vertex + munk) where each cell runs an ODE metabolism -> MaBoSS fate chain driven by its
 CPM-owned area. Three tissue simulators + two sub-cellular simulators in one composite, with a
-live mechanics → metabolism → fate coupling. See :mod:`..mechanism.fateful_consensus`.
+live mechanics -> metabolism -> fate coupling.
+
+A real process-bigraph composite: it reuses the tri-coupled bigraph (sharing stores) and adds a
+``FateDynamicsProcess`` (reads each cell's consensus shape + CPM area, runs its metabolism->fate)
+plus a terminal ``FateRenderStep`` (the fate-coloured consensus overlay). The tri overlay render
+is dropped — the fate render is the authoritative overlay.
 """
 from __future__ import annotations
-
-from pathlib import Path
 
 from process_bigraph.composite_generator import composite_generator
 
 from .._workspace import workspace_root
 from ..core import register_workspace_processes
-from ..mechanism.fateful_consensus import FatefulConsensusProcess  # noqa: F401 (registers it)
+from ..mechanism.fate_dynamics import FateDynamicsProcess, FateRenderStep  # noqa: F401 (register)
+from .tri_coupled import tri_coupled_state
 
 _PATCH = workspace_root() / "workspace" / "blueprints" / "tri_coupled_patch.yaml"
+
+
+def fateful_consensus_state(blueprint_src, munk_squish: float = 0.8,
+                            overlay_out: str = "fateful_consensus") -> dict:
+    """The tri-coupled bigraph + a per-cell metabolism->fate Process + the fate overlay renderer."""
+    state = tri_coupled_state(blueprint_src, munk_squish=munk_squish, overlay_out=overlay_out)
+    bp_text = state["cpm"]["config"]["blueprint"]
+    state.pop("render", None)   # the fate render is the authoritative overlay
+
+    out_path = str(workspace_root() / "workspace" / "reports" / "assets"
+                   / (str(overlay_out).replace("/", "_") + ".html"))
+    # per-cell metabolism->fate: reads the consensus shape (vertex) + the CPM-owned area
+    # (which the tri bigraph writes to the shared target_size store).
+    state["fate"] = {
+        "_type": "process", "address": "local:FateDynamicsProcess",
+        "config": {},
+        "inputs": {"vertex_footprints": ["vertex_footprints"], "cpm_area": ["target_size"]},
+        "outputs": {"mean_metabolite": ["mean_metabolite"],
+                    "committed_fraction": ["committed_fraction"], "fate": ["fate_cells"]},
+    }
+    state["fate_render"] = {
+        "_type": "step", "address": "local:FateRenderStep",
+        "config": {"blueprint": bp_text, "out_path": out_path},
+        "inputs": {"vertex_footprints": ["vertex_footprints"], "fate": ["fate_cells"]},
+        "outputs": {"n_frames": ["fate_render_state"]},
+    }
+    state["fate_cells"] = {}
+    state["mean_metabolite"] = 0.0
+    state["committed_fraction"] = 0.0
+    state["fate_render_state"] = 0
+    return state
 
 
 @composite_generator(
@@ -38,22 +73,5 @@ _PATCH = workspace_root() / "workspace" / "blueprints" / "tri_coupled_patch.yaml
 )
 def fateful_consensus(core=None, blueprint=None, munk_squish: float = 0.8,
                       overlay_out: str = "fateful_consensus") -> dict:
-    return {
-        "state": {
-            "fateful_consensus": {
-                "_type": "process",
-                "address": "local:FatefulConsensusProcess",
-                "config": {
-                    "blueprint": blueprint or str(_PATCH),
-                    "munk_squish": float(munk_squish),
-                    "overlay_out": str(overlay_out),
-                },
-                "inputs": {},
-                "outputs": {"consensus_spread": ["consensus_spread"], "n_cells": ["n_cells"],
-                            "mean_metabolite": ["mean_metabolite"],
-                            "committed_fraction": ["committed_fraction"]},
-            },
-            "consensus_spread": 0.0, "n_cells": 0,
-            "mean_metabolite": 0.0, "committed_fraction": 0.0,
-        }
-    }
+    return {"state": fateful_consensus_state(blueprint or str(_PATCH), munk_squish=munk_squish,
+                                             overlay_out=overlay_out)}
