@@ -74,6 +74,10 @@ multicell-blueprint = "viva_multicell_blueprint.cli.__main__:main"
 # target module (plugin.py) is import-light, so this does not pull the engine stack.
 [project.entry-points."vivarium_workbench.plugins"]
 blueprint-studio = "viva_multicell_blueprint.plugin:BlueprintStudioPlugin"
+# Spec Propagation Map — static, import-light panel that renders the committed
+# spec_propagation_static/propagation.json (regenerated from the adapters by
+# scripts/gen_propagation.py; drift-checked by tests/test_spec_propagation.py).
+spec-propagation = "viva_multicell_blueprint.plugin:SpecPropagationPlugin"
 
 [build-system]
 requires = ["hatchling"]
