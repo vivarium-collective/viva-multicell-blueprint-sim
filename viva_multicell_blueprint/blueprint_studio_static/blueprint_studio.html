@@ -120,6 +120,13 @@
   .addbtn{margin-top:10px;border:1px dashed var(--line);background:transparent;color:var(--accent);
           border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
   .addbtn:hover{border-color:var(--accent);background:var(--accentbg)}
+  /* actors panel */
+  .actor-card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--bg)}
+  .actor-card .ac-h{display:flex;align-items:center;gap:8px;font-weight:600}
+  .actor-card .ac-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .actor-card ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;font-family:ui-monospace,monospace}
+  .ac-diag{font-size:12px;margin:2px 0}
+  .ac-diag.error{color:var(--err)} .ac-diag.warning{color:#b7791f} .ac-diag.info{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -139,6 +146,20 @@
       <option value="mibitof">MIBI-TOF colon — full FOV (~1016 cells, heavy)</option>
     </select>
     <p class="hint" id="tplhint"></p>
+  </div>
+
+  <!-- ACTORS PANEL (actor-centric authoring; Compile writes the blueprint YAML below) -->
+  <div class="card" id="actors-panel">
+    <strong>Actors</strong>
+    <span class="hint">Build cells from capabilities, then Compile into the blueprint YAML.</span>
+    <div style="margin-top:8px">
+      <select id="actor-pick"></select>
+      <button class="addbtn" id="actor-add-tpl" style="margin-top:0">+ from template</button>
+      <button class="addbtn" id="actor-add-lib" style="margin-top:0">&#10515; from library</button>
+      <button class="addbtn" id="actor-compile" style="margin-top:0">Compile &#8595;</button>
+    </div>
+    <div id="actor-cards"></div>
+    <div id="actor-diags"></div>
   </div>
 
   <!-- ABOUT (always visible, above the view toggle) -->
@@ -1136,6 +1157,98 @@ $("#run").addEventListener("click", async () => {
     startRun(eng, steps, overridesBase, tpl).then(r => { if(r) pollRun(r.runId, r.el, r.eng, r.art); });
   }
 });
+
+// ---- Actors panel -----------------------------------------------------------
+const actors = [];
+let actorCatalog = {templates:[], library:[]};
+const ACTOR_VERBS = ["chemotaxis","secretes","consumes","kills","becomes","recruited"];
+function actorEsc(x){ return String(x).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function actorParam(v){ if(v!=="" && !isNaN(Number(v))) return Number(v); if(v==="true") return true; if(v==="false") return false; return v; }
+function actorMsg(sev,msg){ const d=document.createElement("div"); d.className="ac-diag "+sev; d.textContent=msg; $("#actor-diags").appendChild(d); }
+function renderActors(){
+  const box = $("#actor-cards"); box.innerHTML = "";
+  actors.forEach((a,i)=>{
+    const card = document.createElement("div"); card.className = "actor-card";
+    const adh = Object.entries(a.adhesion||{}).map(([k,v])=>k+": "+v).join(", ") || "none";
+    const caps = (a.capabilities||[]).map((c,j)=>{
+      const {verb,...p} = c;
+      const ps = Object.entries(p).map(([k,v])=>k+"="+(typeof v==="object"?JSON.stringify(v):v)).join(" ");
+      return `<li>${actorEsc(verb)} ${actorEsc(ps)} <button class="xbtn" data-i="${i}" data-j="${j}" data-act="rmcap" style="margin-left:6px">&times;</button></li>`;
+    }).join("");
+    card.innerHTML =
+      `<div class="ac-h"><span>${actorEsc(a.label||a.type_name)}</span>
+         <span class="ac-sub" style="font-weight:400">${actorEsc(a.type_name)} &middot; size ${actorEsc(a.size)}</span>
+         <span style="margin-left:auto">
+           <select data-i="${i}" data-act="verb">${ACTOR_VERBS.map(v=>`<option>${v}</option>`).join("")}</select>
+           <input class="ein" data-i="${i}" data-act="params" placeholder="params e.g. field=ifn rate=0.1" size="26">
+           <button class="addbtn" style="margin:0" data-i="${i}" data-act="addcap">+ cap</button>
+           <button class="addbtn" style="margin:0" data-i="${i}" data-act="save">&#9733; save</button>
+           <button class="xbtn" style="margin-left:4px" data-i="${i}" data-act="rm">&times;</button>
+         </span></div>
+       <div class="ac-sub">adhesion: ${actorEsc(adh)}${a.mobile==null?"":" &middot; mobile: "+a.mobile}</div>
+       <ul>${caps||'<li style="list-style:none;color:var(--muted)">no capabilities</li>'}</ul>`;
+    box.appendChild(card);
+  });
+}
+async function actorFetchCatalog(){
+  const r = await fetch(`${PLUGIN_API}/actors`);
+  if(!r.ok) throw new Error("GET /actors "+r.status);
+  actorCatalog = await r.json();
+  const sel = $("#actor-pick");
+  sel.innerHTML = [...(actorCatalog.templates||[]).map(t=>({...t,k:"template"})), ...(actorCatalog.library||[]).map(t=>({...t,k:"library"}))]
+    .map(t=>`<option value="${actorEsc(t.actor)}" data-src="${t.source||t.k}">${actorEsc(t.label||t.actor)} (${t.source||t.k})</option>`).join("");
+}
+async function actorAdd(wantLibrary){
+  $("#actor-diags").innerHTML = "";
+  try{
+    await actorFetchCatalog();
+    const opts = [...$("#actor-pick").options].filter(o=>(o.dataset.src==="library")===wantLibrary);
+    if(!opts.length){ actorMsg("info", wantLibrary?"Library is empty - save an actor first.":"No templates available."); return; }
+    $("#actor-pick").innerHTML = opts.map(o=>o.outerHTML).join("");
+    const id = $("#actor-pick").value;
+    const r = await fetch(`${PLUGIN_API}/actors/${encodeURIComponent(id)}`);
+    if(!r.ok) throw new Error("GET /actors/"+id+" "+r.status);
+    actors.push(await r.json()); renderActors();
+  }catch(e){ actorMsg("error", e.message); }
+}
+$("#actor-add-tpl").onclick = ()=>actorAdd(false);
+$("#actor-add-lib").onclick = ()=>actorAdd(true);
+$("#actor-cards").addEventListener("click", async ev=>{
+  const b = ev.target.closest("[data-act]"); if(!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
+  const i = +b.dataset.i, a = actors[i], act = b.dataset.act;
+  if(act==="rm"){ actors.splice(i,1); renderActors(); }
+  else if(act==="rmcap"){ a.capabilities.splice(+b.dataset.j,1); renderActors(); }
+  else if(act==="addcap"){
+    const card = b.closest(".actor-card");
+    const cap = {verb: card.querySelector('[data-act="verb"]').value};
+    card.querySelector('[data-act="params"]').value.trim().split(/\s+/).filter(Boolean).forEach(kv=>{
+      const k = kv.indexOf("="); if(k>0) cap[kv.slice(0,k)] = actorParam(kv.slice(k+1)); });
+    (a.capabilities = a.capabilities||[]).push(cap); renderActors();
+  }else if(act==="save"){
+    $("#actor-diags").innerHTML = "";
+    try{
+      const r = await fetch(`${PLUGIN_API}/actors/${encodeURIComponent(a.actor)}`,
+        {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(a)});
+      if(!r.ok) throw new Error("save failed: "+r.status+" "+(await r.text()));
+      actorMsg("info","Saved '"+a.actor+"' to the library.");
+    }catch(e){ actorMsg("error", e.message); }
+  }
+});
+$("#actor-compile").onclick = async ()=>{
+  $("#actor-diags").innerHTML = "";
+  let env = {};
+  try{ env = (window.jsyaml && $("#bp").value.trim()) ? (window.jsyaml.load($("#bp").value) || {}) : {}; }catch(e){ env = {}; }
+  try{
+    const r = await fetch(`${PLUGIN_API}/compile`,
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({actors, environment:env})});
+    if(!r.ok) throw new Error("compile failed: "+r.status+" "+(await r.text()));
+    const res = await r.json();
+    if(res.yaml){ $("#bp").value = res.yaml; render($("#bp").value); }
+    (res.diagnostics||[]).forEach(d=>actorMsg(d.severity||"info", (d.path?d.path+": ":"")+d.message));
+    if(!(res.diagnostics||[]).length) actorMsg("info","Compiled "+actors.length+" actor(s) into the blueprint.");
+  }catch(e){ actorMsg("error", e.message); }
+};
+renderActors();
 </script>
 </body>
 </html>
