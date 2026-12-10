@@ -169,7 +169,9 @@ class ParticleRenderStep(Step):
     def update(self, inputs):
         labels = inputs.get("cpm_labels") or []
         particles = inputs.get("particles") or {}
-        sig = (len(labels), tuple(labels[:16]), len(particles),
+        # hash the FULL label field (the corner is constant; the interior evolves each step)
+        # plus the molecule count, so frames accumulate once per step rather than deduping away.
+        sig = (hash(np.asarray(labels, np.int64).tobytes()),
                sum(len(v) for v in particles.values()))
         if not labels or sig == self._last_sig:
             return {"n_frames": len(self._frames)}

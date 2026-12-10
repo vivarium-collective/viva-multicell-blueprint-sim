@@ -13,7 +13,14 @@ from viva_multicell_blueprint.mechanism.bounded_particles import BoundedParticle
 from viva_multicell_blueprint.mechanism.counts import CellCountStep
 from viva_multicell_blueprint.mechanism.fateful_tissue import FatefulTissueProcess
 from viva_multicell_blueprint.mechanism.tri_coupled import TriCoupledProcess
-from viva_multicell_blueprint.mechanism.tri_cpm_follower import CPMShapeFollowerProcess
+from viva_multicell_blueprint.mechanism.tri_cpm_follower import (
+    CPMShapeFollowerProcess,
+    FreeCPMFollowerProcess,
+)
+from viva_multicell_blueprint.mechanism.divergence_render import (
+    DivergenceMetricsStep,
+    DivergenceRenderStep,
+)
 from viva_multicell_blueprint.mechanism.tri_consensus import TriConsensusStep, TriMetricsStep
 from viva_multicell_blueprint.mechanism.tri_render import TriRenderStep
 from viva_multicell_blueprint.mechanism.particle_confinement import (
@@ -36,6 +43,9 @@ __all__ = [
     "FatefulTissueProcess",
     "TriCoupledProcess",
     "CPMShapeFollowerProcess",
+    "FreeCPMFollowerProcess",
+    "DivergenceRenderStep",
+    "DivergenceMetricsStep",
     "TriConsensusStep",
     "TriMetricsStep",
     "TriRenderStep",

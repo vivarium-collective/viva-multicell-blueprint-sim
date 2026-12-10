@@ -154,3 +154,39 @@ class CPMShapeFollowerProcess(Process):
         return {"positions": positions, "cpm_area": cpm_area,
                 "cpm_labels": self._cpm_labels.tolist(),
                 "cpm_to_bid": {str(cid): bid for cid, bid in (self._cpm_to_bid or {}).items()}}
+
+
+class FreeCPMFollowerProcess(CPMShapeFollowerProcess):
+    """A standalone (uncoupled) CPM: a ``CPMShapeFollowerProcess`` that self-seeds from the
+    blueprint's own initial cells and then evolves as a free Potts model — nothing to follow.
+
+    Used by the divergence composite as the "CPM · alone" arm (the monolith's ``solo='cpm'``
+    mode). It takes no footprint/offset input: it synthesises disc footprints from the blueprint
+    once to seed the lattice (so its ids track the blueprint ids, exactly like the coupled CPM),
+    then on every later step feeds itself empty footprints — which the parent's blend leaves a
+    no-op, so the lattice just relaxes under the Potts step. Same ``cpm_labels`` / ``cpm_to_bid``
+    outputs as the coupled twin, so the divergence render treats both CPM panels identically.
+    """
+
+    def __init__(self, config=None, core=None):
+        super().__init__(config, core)
+        import math
+
+        from viva_multicell_blueprint.compile._shared import resolve_initial_state
+        from .tri_coupled import _resolve_blueprint
+
+        bp = _resolve_blueprint(self.config.get("blueprint"))
+        self._seed_foot = {}
+        for cell in resolve_initial_state(bp):
+            cx, cy = cell["centroid"]
+            r = math.sqrt(max(float(cell.get("size", 16)), 1.0) / math.pi)
+            xy = [[float(cx + r * math.cos(a)), float(cy + r * math.sin(a))]
+                  for a in np.linspace(0, 2 * math.pi, 17)[:-1]]
+            self._seed_foot[str(cell["id"])] = {"xy": xy, "type": cell.get("type")}
+
+    def inputs(self):
+        return {}   # standalone: nothing to follow
+
+    def update(self, inputs, interval=1):
+        seed = self._seed_foot if self._cpm_id is None else {}
+        return super().update({"footprints": seed, "offsets": {}}, interval)
