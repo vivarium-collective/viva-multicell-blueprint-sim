@@ -16,8 +16,8 @@ window.BlueprintStudioPanel = function (ctx) {
   var frame = document.createElement("iframe");
   frame.src = src;
   frame.title = "Blueprint Studio";
-  frame.style.cssText = "border:0;width:100%;height:100%;min-height:600px;display:block;";
-  ctx.el.style.cssText = "padding:0;height:100%;display:flex;";
+  frame.style.cssText = "border:0;width:100%;min-width:0;max-width:100%;height:100%;min-height:600px;display:block;";
+  ctx.el.style.cssText = "padding:0;min-width:0;height:100%;display:flex;";
   ctx.el.innerHTML = "";
   ctx.el.appendChild(frame);
 };
