@@ -22,6 +22,9 @@
   body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
   /* Side padding scales with width so the panel stays usable when docked narrow. */
   .wrap{max-width:none;margin:0;padding:24px clamp(12px,2.4vw,36px) 56px}
+  .studio-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 4px}
+  .studio-head h1{margin:0}
+  #open-tab{margin-left:auto;flex:0 0 auto;white-space:nowrap}
   h1{font-size:22px;margin:0 0 4px}
   .sub{color:var(--muted);margin:0 0 22px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
@@ -147,7 +150,10 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Blueprint Studio</h1>
+  <div class="studio-head">
+    <h1>Blueprint Studio</h1>
+    <button type="button" class="btn-mini" id="open-tab" title="Open this Studio in its own browser tab">Open in new tab &#8599;</button>
+  </div>
   <p class="sub">A backend-neutral blueprint — its initial conditions and model components, laid out to read and poke at. Pick a mechanics engine and run it; results land in the Simulations DB.</p>
 
   <div class="card">
@@ -1311,6 +1317,23 @@ async function actorLift(){
 renderActors();
 actorFetchCatalog().catch(e=>actorMsg("error","load actors: "+e.message));  // populate the picker at load
 applyTemplate();   // load the default blueprint, render it, and lift its roster into the Actors panel
+
+// Open this Studio in its own browser tab (same self-contained page).
+$("#open-tab").onclick = ()=> window.open(location.href, "_blank", "noopener");
+
+// Page mode: the host (#viv-content) flows naturally and scrolls, so report our
+// content height to the hosting panel (panel.js) and let it size the iframe to fit.
+// Harmless in a standalone tab (no parent listener).
+(function(){
+  let _ph=null;
+  function postHeight(){ try{ parent.postMessage({type:"bp-studio-height",
+    height: Math.ceil(document.documentElement.scrollHeight)}, "*"); }catch(e){} }
+  function schedule(){ clearTimeout(_ph); _ph=setTimeout(postHeight, 80); }
+  window.addEventListener("load", schedule);
+  window.addEventListener("resize", schedule);
+  if(window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+  schedule();
+})();
 </script>
 </body>
 </html>

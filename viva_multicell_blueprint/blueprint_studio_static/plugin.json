@@ -6,7 +6,7 @@
       "title": "Blueprint Studio",
       "icon": "flask",
       "group": "Extensions",
-      "side": "right",
+      "mode": "page",
       "entry": "BlueprintStudioPanel"
     }
   ]
