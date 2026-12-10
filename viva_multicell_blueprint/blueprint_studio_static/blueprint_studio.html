@@ -59,6 +59,11 @@
   .engine small{display:block;color:var(--muted);font-weight:400;margin-top:3px}
   button.run{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:12px 22px;font-size:15px;font-weight:600;cursor:pointer}
   button.run:disabled{opacity:.5;cursor:default}
+  /* Process-bigraph spec (next to Run + inline per saved run) */
+  .spec-sub{margin-top:10px}
+  .spec-json{margin:8px 0 0;padding:12px 14px;background:var(--code);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.5;max-height:420px;overflow:auto;white-space:pre;tab-size:2}
+  .spec-err{color:var(--err);font-size:12.5px;margin-top:6px}
+  .spec-cap{font-size:12px;color:var(--muted);margin:2px 0 0;font-weight:400}
   #status{margin-top:4px;font-size:13px;display:none}
   #status.show{display:block}
   code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:12px}
@@ -265,7 +270,11 @@
     <label for="steps" style="margin-top:18px">Steps</label>
     <input type="number" id="steps" value="60" min="1" max="2000" step="1" style="max-width:180px">
     <p class="hint">Coupled steps (MCS). Keep modest for an interactive run.</p>
-    <div style="margin-top:14px"><button class="run" id="run">Run ▸</button></div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="run" id="run">Run ▸</button>
+      <button type="button" class="btn-mini" id="spec-current-btn" onclick="_specCurrent(this)" title="Build the process-bigraph document for the current engine(s) + edited blueprint — the exact spec a run executes, without running it">⬓ Process-bigraph spec</button>
+    </div>
+    <div id="spec-current-out"></div>
 
     <div id="nobackend" style="display:none;margin-top:12px;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--code);font-size:13px">
       📄 <b>Read-only view.</b> This is the published static snapshot — there is no live server to run on.
@@ -1079,7 +1088,7 @@ async function renderSavedRuns(){
   const ENGNAME={cpm:"CPM",vertex:"Vertex",munk:"Center-based",tri:"Tri-coupled",divergence:"Divergence (3×2)"};
   const SUBNAME={tellurium:"ODE (tellurium)",maboss:"Boolean (MaBoSS)",smoldyn:"Particle (Smoldyn)"};
   const MODELNAME={default:"Sego flu-lung",large:"Sego flu-lung (large)",simple:"Minimal sheet",mixed:"Mixed population",infection:"Infection field"};
-  const rows=stud.map(s=>{
+  const rows=stud.map((s,i)=>{
     const rid=String(s.run_id||""); const parts=String(s.label||"").split(/\s+/);
     const eng=parts[1]||"run"; const tpl=parts.slice(2).join(" ");
     const st=String(s.status||s.state||"").toLowerCase();
@@ -1090,6 +1099,7 @@ async function renderSavedRuns(){
     const when=s.started_at?new Date(s.started_at*1000).toLocaleString():"";
     const durStr=_fmtDur(s.started_at, s.completed_at, st);
     const cfg=s.config||{};
+    if(s.spec_id) _specRuns[rid] = {spec_id:s.spec_id, config:cfg};   // reproduce this run's process-bigraph document
     // Describe what ran: mechanics engine, subcellular layer, and the model (template
     // + its parsed shape, so an edited/custom blueprint reads differently).
     let mech = ENGNAME[eng]||eng;
@@ -1117,8 +1127,11 @@ async function renderSavedRuns(){
       + (done&&artHref?`<button type="button" class="btn-mini" data-href="${artHref}" data-name="${esc(gifName)}" title="Download the animation (GIF)" onclick="_downloadGif(this)">⬇ GIF</button>`:"")
       + (done?`<a class="btn-mini" href="${dl}" download title="Download the results data (.db bundle)">⬇ .db</a>`:"")
       + `<a class="btn-mini" href="${SPA}/#simulations" target="_blank" rel="noopener" title="Open this run in the Simulations DB">Sims ↗</a>`
+      + (s.spec_id?`<button type="button" class="btn-mini" data-rid="${escA(rid)}" data-slot="sv${i}" onclick="_specForRun(this)" title="View the exact process-bigraph document this run executed">⬓ Spec</button>`:"")
       + `<button type="button" class="btn-mini danger" data-rid="${esc(rid)}" title="Delete this run from the Simulations DB" onclick="_deleteSavedRun(this)">🗑</button>`
-      + `</span></div>`;
+      + `</span>`
+      + (s.spec_id?`<div id="spec-out-sv${i}" style="flex-basis:100%" data-open="0"></div>`:"")
+      + `</div>`;
   }).join("");
   host.innerHTML=head+`<div class="saved-list">${rows}</div>`;
 }
@@ -1138,6 +1151,63 @@ async function _deleteSavedRun(btn){
   renderSavedRuns();   // re-read the DB — the row is gone
 }
 window._deleteSavedRun = _deleteSavedRun;
+
+// ---- Process-bigraph spec ---------------------------------------------------
+// The exact composite DOCUMENT a run is built from — process-bigraph JSON (node
+// specs + initial state), viewable + copyable + downloadable for reproducibility.
+// Built on demand via the plugin's /spec route, which assembles the document
+// WITHOUT running it. Surfaced in two places: a "Process-bigraph spec" button next
+// to Run (the CURRENT engine(s) + edited blueprint — what Run would launch), and a
+// per-row "⬓ Spec" toggle in Saved runs (each recorded run reproduced exactly from
+// its stored spec_id + config).
+const _specText = {};          // slot id -> JSON string, for copy/download
+const _specRuns = {};          // run id -> {spec_id, config}
+let _specSlot = 0;
+function _specRender(host, obj){
+  if(obj && obj.error){ host.innerHTML = `<div class="spec-err">✗ ${esc(obj.error)}</div>`; return; }
+  const txt = JSON.stringify(obj.document, null, 2);
+  const slot = "s"+(++_specSlot); _specText[slot] = txt;
+  host.innerHTML =
+    `<div class="spec-cap">${esc(obj.composite||"")} · ${txt.length.toLocaleString()} chars`
+    + ` <button type="button" class="btn-mini" onclick="_specCopy('${slot}',this)">Copy</button>`
+    + ` <button type="button" class="btn-mini" onclick="_specDownload('${slot}')">Download .json</button></div>`
+    + `<pre class="spec-json">${esc(txt)}</pre>`;
+}
+async function _specFetch(composite, overrides){
+  try{
+    const r = await fetch(`${PLUGIN_API}/spec`, {method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify({composite, overrides: overrides||{}})});
+    const d = await r.json().catch(()=>({error:"bad response"}));
+    return r.ok ? d : {error: d.error || r.statusText};
+  }catch(e){ return {error:String(e)}; }
+}
+window._specCopy = async (slot, btn)=>{ try{ await navigator.clipboard.writeText(_specText[slot]||""); const p=btn.textContent; btn.textContent="Copied ✓"; setTimeout(()=>btn.textContent=p,1200);}catch(e){ btn.textContent="Copy failed"; } };
+window._specDownload = (slot)=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([_specText[slot]||""],{type:"application/json"})); a.download="process-bigraph-spec.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
+// Current configuration: the document for what Run would launch now (one per selected engine).
+window._specCurrent = async (btn)=>{
+  const out = document.getElementById("spec-current-out"); if(!out) return;
+  const engines = [...document.querySelectorAll(".engine.sel")].map(e=>e.dataset.e);
+  const engs = engines.length ? engines : ["cpm"];
+  const base = {};
+  const bp = $("#bp").value.trim();
+  if(bp && !/^#\s*(loading|could not load)/i.test(bp)) base.blueprint = withSubcellular($("#bp").value, currentSubcell());
+  btn.disabled = true; const prev = btn.textContent; btn.textContent = "Building…"; out.innerHTML = "";
+  for(const eng of engs){
+    const job = jobFor(eng, base);
+    const block = document.createElement("div"); block.className="spec-sub"; out.appendChild(block);
+    _specRender(block, await _specFetch(job.composite, job.overrides));
+  }
+  btn.disabled = false; btn.textContent = prev;
+};
+// Per-run: reproduce a recorded run's document from its stored spec_id + config.
+window._specForRun = async (btn)=>{
+  const rec = _specRuns[btn.dataset.rid]; const out = document.getElementById("spec-out-"+btn.dataset.slot);
+  if(!out || !rec) return;
+  if(out.dataset.open==="1"){ out.innerHTML=""; out.dataset.open="0"; btn.textContent="⬓ Spec"; return; }
+  btn.disabled = true; btn.textContent = "Building…";
+  _specRender(out, await _specFetch(rec.spec_id, rec.config||{})); out.dataset.open="1";
+  btn.disabled = false; btn.textContent = "⬓ Hide";
+};
 
 // Download the run's animation. The GIF lives as a data: URI inside the rendered
 // artifact HTML (its own "⬇ GIF" link), so fetch that page and extract it.
@@ -1175,7 +1245,7 @@ async function startRun(eng, steps, overridesBase, tpl){
     const runId = data.run_id || data.simulation_id || data.database_id || data.id || "(started)";
     el.dataset.runid = String(runId);
     _cardBody(el, `⏳ <b>${eng}</b> — running… <span class="muted">(${runId})</span>`);
-    setTimeout(renderSavedRuns, 1500);   // the new run shows up in the Saved-runs list (from the DB)
+    setTimeout(renderSavedRuns, 1500);   // the new run (with its ⬓ Spec) shows up in the Saved-runs list (from the DB)
     return {runId, el, eng, art: job.art};
   }catch(e){ el.className="result err"; _cardBody(el, `<b>${eng}</b>: ${e}`); }
 }

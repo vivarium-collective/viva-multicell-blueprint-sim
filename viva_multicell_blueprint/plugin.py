@@ -63,6 +63,57 @@ def run(body: dict, access: PluginAccess = Depends(plugin_access(PLUGIN_NAME))) 
         return JSONResponse({"error": str(exc)}, status_code=500)
 
 
+@router.post("/spec")
+def spec(body: dict, access: PluginAccess = Depends(plugin_access(PLUGIN_NAME))) -> Any:
+    """Build the process-bigraph composite *document* for a composite + overrides
+    WITHOUT running it — the exact spec a run is built from, for reproducibility.
+
+    Served at ``/api/plugins/blueprint-studio/spec``. Body: ``{composite|id, overrides?}``,
+    the same ``composite``/``overrides`` the ``/run`` route takes (so a saved run's
+    ``spec_id`` + ``config`` reproduce its document exactly). Resolves the composite
+    id to its ``@composite_generator`` and invokes it with the overrides it declares;
+    the generator returns the ``{"state": ...}`` document (node specs + initial state)
+    that a run is built from. No simulation runs here — only the document is assembled.
+
+    The engine imports happen INSIDE this handler, never at module load, so the
+    import-light contract (see the module docstring) holds: the heavy package
+    ``__init__`` fires only when a spec is actually requested.
+    """
+    composite = str(body.get("composite") or body.get("id") or "").strip()
+    if not composite:
+        return JSONResponse({"error": "a composite id is required"}, status_code=400)
+    # The id names a module to import, so confine it to this package's composites.
+    if not composite.startswith("viva_multicell_blueprint.composites.") or ".." in composite:
+        return JSONResponse(
+            {"error": "composite must be a viva_multicell_blueprint.composites.* generator"},
+            status_code=400,
+        )
+    overrides = dict(body.get("overrides") or {})
+    try:
+        import importlib
+        import inspect
+        import json as _json
+
+        module_path, fn_name = composite.rsplit(".", 1)
+        generator = getattr(importlib.import_module(module_path), fn_name, None)
+        if not callable(generator):
+            return JSONResponse(
+                {"error": f"{composite!r} is not a composite generator"}, status_code=400
+            )
+        sig = inspect.signature(generator)
+        kwargs = {k: v for k, v in overrides.items() if k in sig.parameters}
+        if "core" in sig.parameters:
+            from .core import build_core
+
+            kwargs["core"] = build_core()
+        document = generator(**kwargs)
+        # Round-trip through json(default=str) so Paths / engine objects serialize.
+        safe = _json.loads(_json.dumps(document, default=str))
+        return {"composite": composite, "document": safe}
+    except Exception as exc:
+        return JSONResponse({"error": f"{type(exc).__name__}: {exc}"}, status_code=400)
+
+
 def _unsafe_id(actor_id: Any) -> bool:
     """True if an actor id could escape the actors dir (``save_actor`` writes ``{id}.yaml``)."""
     s = str(actor_id)
