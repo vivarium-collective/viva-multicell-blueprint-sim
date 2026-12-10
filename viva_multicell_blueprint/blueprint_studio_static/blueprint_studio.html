@@ -1244,6 +1244,7 @@ function renameInBlueprint(bp, old, nw){
   if(!bp || typeof bp!=="object" || !old || !nw || old===nw) return;
   (bp.rules||[]).forEach(r=>{ ["from","to","target","killer"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
   const is = bp.initial_state||{};
+  (is.cells||[]).forEach(c=>{ if(c && c.type===old) c.type=nw; });   // the edited per-cell layout
   if(is.block && is.block.type===old) is.block.type=nw;
   (is.extra_blocks||[]).forEach(b=>{ if(b && b.type===old) b.type=nw; });
   if(is.infected_seed && is.infected_seed.type===old) is.infected_seed.type=nw;
