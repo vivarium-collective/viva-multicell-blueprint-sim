@@ -133,3 +133,40 @@ def test_run_route_is_gated_by_registry_run_capability(tmp_path):
 
     rw = PluginAccess(tmp_path, ["registry:run", "runs.db:read"], ctx)
     assert hasattr(rw, "registry") and hasattr(rw.registry, "run")
+
+
+def test_router_exposes_the_spec_route():
+    _plugin, c = _contributions()
+    paths = {r.path for router in c.routers for r in router.routes}
+    assert "/spec" in paths
+
+
+def _spec_client(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from vivarium_workbench.api.deps import get_workspace
+
+    mod = _load_plugin_module()
+    app = FastAPI()
+    app.state.plugin_capabilities = {"blueprint-studio": ["registry:run", "runs.db:read"]}
+    app.dependency_overrides[get_workspace] = lambda: tmp_path
+    app.include_router(mod.router, prefix="/api/plugins/blueprint-studio")
+    return TestClient(app)
+
+
+def test_spec_route_requires_a_composite_id(tmp_path):
+    r = _spec_client(tmp_path).post("/api/plugins/blueprint-studio/spec", json={})
+    assert r.status_code == 400
+    assert "composite" in r.json().get("error", "").lower()
+
+
+def test_spec_route_rejects_a_composite_outside_the_package(tmp_path):
+    """The id names a module to import, so it is confined to this package's
+    composites — an arbitrary dotted path is refused before any import happens
+    (so this guard also keeps the route from importing the engine stack)."""
+    r = _spec_client(tmp_path).post(
+        "/api/plugins/blueprint-studio/spec", json={"composite": "os.system"}
+    )
+    assert r.status_code == 400
+    assert "viva_multicell_blueprint.composites" in r.json().get("error", "")
