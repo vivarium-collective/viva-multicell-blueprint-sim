@@ -1207,6 +1207,40 @@ const ACTOR_VERBS = ["chemotaxis","secretes","consumes","kills","becomes","recru
 function actorEsc(x){ return String(x).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function actorParam(v){ if(v!=="" && !isNaN(Number(v))) return Number(v); if(v==="true") return true; if(v==="false") return false; return v; }
 function actorMsg(sev,msg){ const d=document.createElement("div"); d.className="ac-diag "+sev; d.textContent=msg; $("#actor-diags").appendChild(d); }
+// Capability params that hold another actor's type name (so a rename can follow them).
+// field verbs use `field` and `recruited` uses `lineage` — neither is a type, so skip.
+const TYPE_REF_PARAMS = { kills: ["target", "to"], becomes: ["to"] };
+// Rename a cell type everywhere it is referenced: kill/transition targets and any
+// adhesion partner keyed by that type, across every actor (self included).
+function renameActorType(oldName, newName){
+  if(!oldName || !newName || oldName===newName) return;
+  actors.forEach(x=>{
+    (x.capabilities||[]).forEach(c=>{
+      (TYPE_REF_PARAMS[c.verb]||[]).forEach(p=>{ if(c[p]===oldName) c[p]=newName; });
+    });
+    if(x.adhesion && Object.prototype.hasOwnProperty.call(x.adhesion, oldName)){
+      const v = x.adhesion[oldName]; delete x.adhesion[oldName]; x.adhesion[newName] = v;
+    }
+  });
+}
+// Renames applied to the actor roster but not yet to the environment blueprint.
+// The compiler regenerates cell_types + kill/transition rules + adhesion from the
+// actors, but PRESERVES other rules (allee/recovery/resistance/...), initial_state,
+// immune.types and per-type field entries from the environment — so a rename must be
+// replayed into #bp at Compile time or those references dangle.
+let pendingRenames = [];
+function renameInBlueprint(bp, old, nw){
+  if(!bp || typeof bp!=="object" || !old || !nw || old===nw) return;
+  (bp.rules||[]).forEach(r=>{ ["from","to","target","killer"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
+  const is = bp.initial_state||{};
+  if(is.block && is.block.type===old) is.block.type=nw;
+  (is.extra_blocks||[]).forEach(b=>{ if(b && b.type===old) b.type=nw; });
+  if(is.infected_seed && is.infected_seed.type===old) is.infected_seed.type=nw;
+  if(bp.immune && bp.immune.types) Object.keys(bp.immune.types).forEach(k=>{ if(bp.immune.types[k]===old) bp.immune.types[k]=nw; });
+  (bp.fields||[]).forEach(f=>{ ["chemotaxis","secretion","uptake"].forEach(lk=>{ (f[lk]||[]).forEach(e=>{ if(e && e.type===old) e.type=nw; }); }); });
+  (bp.cell_types||[]).forEach(c=>{ if(c.name===old) c.name=nw; });
+  (bp.adhesion||[]).forEach(r=>{ ["a","b"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
+}
 function renderActors(){
   const box = $("#actor-cards"); box.innerHTML = "";
   const n = actors.length;
@@ -1327,7 +1361,7 @@ $("#actor-cards").addEventListener("change", ev=>{
   const b = ev.target.closest("[data-act]"); if(!b) return;
   const i = +b.dataset.i, a = actors[i]; if(!a) return;
   const act = b.dataset.act;
-  if(act==="name"){ const v=b.value.trim(); if(v) a.type_name = v; renderActors(); }
+  if(act==="name"){ const v=b.value.trim(); if(v && v!==a.type_name){ pendingRenames.push({from:a.type_name, to:v}); renameActorType(a.type_name, v); a.type_name = v; } renderActors(); }
   else if(act==="size"){ const v=Number(b.value); if(v>0) a.size = v; renderActors(); }
   else if(act==="mobile"){ a.mobile = b.checked; }
   else if(act==="adhval"){ const v=Number(b.value); if(!Number.isNaN(v)) (a.adhesion=a.adhesion||{})[b.dataset.k]=v; }
@@ -1336,12 +1370,14 @@ $("#actor-compile").onclick = async ()=>{
   $("#actor-diags").innerHTML = "";
   let env = {};
   try{ env = (window.jsyaml && $("#bp").value.trim()) ? (window.jsyaml.load($("#bp").value) || {}) : {}; }catch(e){ env = {}; }
+  // Replay actor renames into the environment's preserved sections before compiling.
+  pendingRenames.forEach(({from, to})=>renameInBlueprint(env, from, to));
   try{
     const r = await fetch(`${PLUGIN_API}/compile`,
       {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({actors: actors.map(({_uid, ...a})=>a), environment:env})});
     if(!r.ok) throw new Error("compile failed: "+r.status+" "+(await r.text()));
     const res = await r.json();
-    if(res.yaml){ $("#bp").value = res.yaml; render($("#bp").value); }
+    if(res.yaml){ $("#bp").value = res.yaml; render($("#bp").value); pendingRenames = []; }
     (res.diagnostics||[]).forEach(d=>actorMsg(d.severity||"info", (d.path?d.path+": ":"")+d.message));
     if(!(res.diagnostics||[]).length) actorMsg("info","Compiled "+actors.length+" actor(s) into the blueprint.");
   }catch(e){ actorMsg("error", e.message); }
