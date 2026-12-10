@@ -20,7 +20,10 @@ def _read_actors(directory: Path) -> dict[str, dict]:
     if not directory.is_dir():
         return out
     for p in sorted(directory.glob("*.yaml")):
-        d = yaml.safe_load(p.read_text())
+        try:
+            d = yaml.safe_load(p.read_text())
+        except (yaml.YAMLError, OSError, UnicodeDecodeError):
+            continue  # one unreadable/malformed file must not hide the rest
         if isinstance(d, dict) and "actor" in d:
             out[d["actor"]] = d
     return out

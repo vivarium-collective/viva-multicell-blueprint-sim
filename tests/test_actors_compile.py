@@ -158,7 +158,8 @@ def test_recruited_latent_pool_override_and_bad_value():
     b = r.blueprint["initial_state"]["extra_blocks"][0]
     assert b["shape"] == [3, 1] and b["origin"] == [7.0, 9.0]
     bad = actors_to_blueprint([_rec("m", "M", "macrophage", latent_pool={"count": "x"})], ENV)
-    assert any("latent_pool" in d["message"] for d in bad.diagnostics)
+    assert any("latent_pool" in d["message"] and d["severity"] == "error" for d in bad.diagnostics)
+    assert "macrophage_inflow" not in bad.blueprint.get("immune", {}).get("types", {})
 
 
 def test_recruited_default_ode_blueprint_has_no_schema_errors():

@@ -111,9 +111,10 @@ def compile_route(body: dict) -> Any:
 
     try:
         parsed = [actors.Actor.from_dict(a) for a in body.get("actors") or []]
-    except KeyError as exc:
-        return JSONResponse({"error": str(exc.args[0])}, status_code=400)
-    result = actors.actors_to_blueprint(parsed, body.get("environment"))
+        result = actors.actors_to_blueprint(parsed, body.get("environment"))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        msg = str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc)
+        return JSONResponse({"error": msg}, status_code=400)
     return {"yaml": yaml.safe_dump(result.blueprint, sort_keys=False),
             "diagnostics": result.diagnostics}
 

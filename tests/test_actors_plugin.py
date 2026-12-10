@@ -100,3 +100,9 @@ def test_save_route_writes_valid_actor(tmp_path, monkeypatch):
     res = _client().post("/actors/mine", json={"actor": "mine", "type_name": "T", "size": 10})
     assert res.status_code == 200
     assert (tmp_path / "workspace" / "actors" / "mine.yaml").is_file()
+
+
+def test_compile_route_malformed_body_is_400():
+    res = _client().post("/compile", json={"actors": ["not-a-dict"], "environment": {}})
+    assert res.status_code == 400
+    assert "error" in res.json()

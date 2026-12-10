@@ -78,7 +78,6 @@ def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> N
         _diag(diags, "error", path,
               f"recruited: unknown lineage {lineage!r} (expected one of {sorted(LINEAGES)})")
         return
-    bp.setdefault("immune", {}).setdefault("types", {})[f"{lineage}_inflow"] = actor.type_name
     pool = {**_DEFAULT_POOL, **(cap.get("latent_pool") or {})}
     init = bp.setdefault("initial_state", {})
     blocks = init.setdefault("extra_blocks", [])
