@@ -137,8 +137,11 @@ def _adhesion_rows(actors: list[Actor], type_names: list[str], diags: list) -> l
                     continue
                 other = me if target == "self" else MEDIUM if target == "medium" else target
                 if other != MEDIUM and other not in type_names:
-                    _diag(diags, "error", "adhesion",
-                          f"actor {actor.actor!r} adhesion references unknown type {other!r}")
+                    # The partner type is not in the roster (e.g. the author deleted it).
+                    # Adhesion to a type that no longer exists is meaningless — drop the
+                    # row with a warning rather than blocking the whole compile.
+                    _diag(diags, "warning", "adhesion",
+                          f"actor {actor.actor!r} adhesion references type {other!r} which no actor defines; dropped")
                     continue
                 put(me, other, strength, True, actor.actor)
     return [{"a": a, "b": b, "strength": st} for a, b, st in table.values()]
@@ -154,6 +157,22 @@ def _placed_types(initial_state: dict) -> set[str]:
             types.add(blk.get("type"))
     types.discard(None)
     return types
+
+
+def _prune_type_from_initial_state(init: dict, t: str) -> None:
+    """Remove every placement of type ``t`` from ``initial_state`` in place."""
+    if init.get("cells"):
+        init["cells"] = [c for c in init["cells"] if c.get("type") != t]
+        if not init["cells"]:
+            del init["cells"]
+    if isinstance(init.get("block"), dict) and init["block"].get("type") == t:
+        del init["block"]
+    if isinstance(init.get("infected_seed"), dict) and init["infected_seed"].get("type") == t:
+        del init["infected_seed"]
+    if init.get("extra_blocks"):
+        init["extra_blocks"] = [b for b in init["extra_blocks"] if b.get("type") != t]
+        if not init["extra_blocks"]:
+            del init["extra_blocks"]
 
 
 def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) -> CompileResult:
@@ -194,7 +213,22 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
     # Preserve rules the actor model doesn't own (resistance/allee/recovery/…);
     # regenerate only the kill/transition rules that actor capabilities author.
     preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in ("kill", "transition")]
-    bp["rules"] = preserved_rules + rules
+    # Reconcile PRESERVED rules (allee/recovery/resistance/…) against the roster: drop
+    # one that references a type no actor defines, so deleting a cell type can't leave a
+    # dangling preserved rule behind. Generated kill/transition rules come from
+    # capabilities (already pruned when an actor is deleted) and may legitimately target
+    # a type outside a minimal roster, so they are not filtered here.
+    active = set(type_names)
+    kept_preserved: list[dict] = []
+    for r in preserved_rules:
+        stale = sorted({r[k] for k in ("from", "to", "target", "killer")
+                        if k in r and r[k] not in active and r[k] != MEDIUM})
+        if stale:
+            _diag(diags, "warning", "rules",
+                  f"{r.get('type')} rule references type(s) {stale} which no actor defines; dropped")
+        else:
+            kept_preserved.append(r)
+    bp["rules"] = kept_preserved + rules
     if not bp["adhesion"]:
         del bp["adhesion"]
     if not bp["rules"]:
@@ -223,8 +257,15 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         if not imm:
             del bp["immune"]
 
-    for t in sorted(_placed_types(bp.get("initial_state") or {}) - set(type_names)):
-        _diag(diags, "error", "initial_state", f"initial_state places type {t!r} but no actor defines it")
+    # Reconcile the preserved initial_state with the roster: drop any placement of a
+    # type no actor defines (e.g. the author deleted that cell type) with a warning,
+    # rather than failing the compile.
+    init = bp.get("initial_state")
+    if isinstance(init, dict):
+        for t in sorted(_placed_types(init) - set(type_names)):
+            _prune_type_from_initial_state(init, t)
+            _diag(diags, "warning", "initial_state",
+                  f"initial_state placed type {t!r} which no actor defines; dropped it")
 
     diags.extend(validate_blueprint(bp))
     return CompileResult(bp, diags)

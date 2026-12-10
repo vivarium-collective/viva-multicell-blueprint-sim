@@ -85,6 +85,26 @@ def test_placement_type_without_actor_is_a_diagnostic():
     assert any("GHOST" in d["message"] for d in r.diagnostics)
 
 
+def test_deleting_a_type_reconciles_references_without_errors():
+    # "I" and "D" are no longer actors, yet they are still referenced by H's adhesion,
+    # a preserved recovery rule, and the environment initial_state. Compile should
+    # reconcile each (drop with a warning), not fail with hard errors.
+    env = {**ENV,
+           "rules": [{"type": "recovery", "from": "D", "to": "H"}],
+           "initial_state": {"cells": [{"id": 1, "type": "H", "centroid": [0, 0]},
+                                       {"id": 2, "type": "I", "centroid": [5, 5]}]}}
+    actors = [_a(actor="h", type_name="H", adhesion={"self": 10, "I": 5})]
+    r = actors_to_blueprint(actors, env)
+    assert [d for d in r.diagnostics if d["severity"] == "error"] == [], r.diagnostics
+    assert any(d["severity"] == "warning" for d in r.diagnostics)
+    bp = r.blueprint
+    assert {c["name"] for c in bp["cell_types"]} == {"H"}
+    for row in bp.get("adhesion") or []:
+        assert "I" not in (row["a"], row["b"])
+    assert {c["type"] for c in bp["initial_state"].get("cells", [])} == {"H"}
+    assert all("D" not in (rr.get("from"), rr.get("to")) for rr in bp.get("rules") or [])
+
+
 def test_dangling_field_reference_is_a_diagnostic():
     r = actors_to_blueprint([_a(capabilities=[{"verb": "secretes", "field": "NOPE", "rate": 1}])], ENV)
     assert any("NOPE" in d["message"] for d in r.diagnostics)
