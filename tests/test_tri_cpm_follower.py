@@ -39,7 +39,7 @@ def _proc():
 def test_ports_declared():
     p = _proc()
     assert set(p.inputs()) == {"footprints", "offsets"}
-    assert set(p.outputs()) == {"positions", "cpm_area", "cpm_labels"}
+    assert set(p.outputs()) == {"positions", "cpm_area", "cpm_labels", "cpm_to_bid"}
 
 
 def test_first_update_lazily_initializes_from_footprints():

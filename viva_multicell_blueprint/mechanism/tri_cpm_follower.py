@@ -91,6 +91,7 @@ class CPMShapeFollowerProcess(Process):
             "positions": "overwrite[map[list[float]]]",   # CPM centroid per cell
             "cpm_area": "overwrite[map[float]]",           # CPM occupied area per cell (owns AREA)
             "cpm_labels": "overwrite[list[integer]]",      # flat label field (for the overlay render)
+            "cpm_to_bid": "overwrite[map[string]]",        # str(cpm int id) -> blueprint id (overlay colouring)
         }
 
     def _cpm_world(self, labels, seed):
@@ -132,7 +133,8 @@ class CPMShapeFollowerProcess(Process):
         offsets = inputs.get("offsets") or {}
         if self._cpm_id is None:
             if not vfoot:
-                return {"positions": {}, "cpm_area": {}, "cpm_labels": []}  # nothing to follow yet
+                # nothing to follow yet
+                return {"positions": {}, "cpm_area": {}, "cpm_labels": [], "cpm_to_bid": {}}
             self._init_from_footprints(vfoot)          # first step: seed labels from vertex (no blend)
         else:
             # rasterize the vertex footprints (shifted by the consensus offsets) and
@@ -149,4 +151,6 @@ class CPMShapeFollowerProcess(Process):
             pass
         self._nstep += 1
         cpm_area, positions = self._area_and_positions()
-        return {"positions": positions, "cpm_area": cpm_area, "cpm_labels": self._cpm_labels.tolist()}
+        return {"positions": positions, "cpm_area": cpm_area,
+                "cpm_labels": self._cpm_labels.tolist(),
+                "cpm_to_bid": {str(cid): bid for cid, bid in (self._cpm_to_bid or {}).items()}}

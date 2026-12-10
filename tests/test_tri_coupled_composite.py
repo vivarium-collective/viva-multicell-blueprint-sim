@@ -31,8 +31,8 @@ BP_TEXT = yaml.safe_dump({
 def test_document_is_a_multi_node_composite_not_one_process():
     state = tri_coupled_state(BP_TEXT)
     nodes = {k: v for k, v in state.items() if isinstance(v, dict) and v.get("_type") in ("process", "step")}
-    # three mechanics twins + two coupling steps — a real bigraph, not one wrapper node
-    assert set(nodes) == {"vertex", "munk", "cpm", "consensus", "metrics"}
+    # three mechanics twins + consensus/metrics/render steps — a real bigraph, not one wrapper node
+    assert set(nodes) == {"vertex", "munk", "cpm", "consensus", "metrics", "render"}
     assert nodes["vertex"]["address"] == "local:VertexBackend"
     assert nodes["munk"]["address"] == "local:TriMunkBackend"
     assert nodes["cpm"]["address"] == "local:CPMShapeFollowerProcess"
@@ -52,3 +52,27 @@ def test_composite_builds_and_couples_over_steps():
         assert len(comp.state[store]) == 9          # all three paradigms track the cells
     assert len(comp.state["target_size"]) == 9       # CPM area reached the shared size store
     assert isinstance(comp.state["consensus_spread"], float)
+
+
+def test_render_step_writes_the_overlay_html():
+    pytest.importorskip("matplotlib", reason="overlay render needs matplotlib")
+    pytest.importorskip("PIL", reason="overlay render needs Pillow")
+    from viva_multicell_blueprint._workspace import workspace_root
+
+    out = workspace_root() / "workspace" / "reports" / "assets" / "_test_tri_overlay.html"
+    if out.exists():
+        out.unlink()
+    comp = Composite({"state": tri_coupled_state(BP_TEXT, overlay_out="_test_tri_overlay")},
+                     core=build_core())
+    try:
+        comp.run(1)
+        comp.run(1)  # CPM twin initialised -> renderer has a frame with labels
+        comp.run(1)
+        assert out.exists(), "RenderStep did not write the overlay HTML"
+        html = out.read_text(encoding="utf-8")
+        assert "Tri-coupled composite" in html          # the overlay page, faithfully
+        assert "Coupled overlay" in html                # the four-panel layout
+        assert comp.state["render_state"] >= 1           # at least one frame rendered
+    finally:
+        if out.exists():
+            out.unlink()

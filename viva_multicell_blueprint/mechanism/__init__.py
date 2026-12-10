@@ -15,6 +15,7 @@ from viva_multicell_blueprint.mechanism.fateful_tissue import FatefulTissueProce
 from viva_multicell_blueprint.mechanism.tri_coupled import TriCoupledProcess
 from viva_multicell_blueprint.mechanism.tri_cpm_follower import CPMShapeFollowerProcess
 from viva_multicell_blueprint.mechanism.tri_consensus import TriConsensusStep, TriMetricsStep
+from viva_multicell_blueprint.mechanism.tri_render import TriRenderStep
 from viva_multicell_blueprint.mechanism.divergence_compare import DivergenceCompareProcess
 from viva_multicell_blueprint.mechanism.fateful_consensus import FatefulConsensusProcess
 from viva_multicell_blueprint.mechanism.particle_consensus import ParticleConsensusProcess
@@ -33,6 +34,7 @@ __all__ = [
     "CPMShapeFollowerProcess",
     "TriConsensusStep",
     "TriMetricsStep",
+    "TriRenderStep",
     "DivergenceCompareProcess",
     "FatefulConsensusProcess",
     "ParticleConsensusProcess",

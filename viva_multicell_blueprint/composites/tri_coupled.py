@@ -40,7 +40,7 @@ _PATCH = workspace_root() / "workspace" / "blueprints" / "tri_coupled_patch.yaml
 
 
 def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
-                      munk_squish: float = 0.8) -> dict:
+                      munk_squish: float = 0.8, overlay_out: str = "tri_coupled") -> dict:
     """Assemble the tri-coupled composite's ``state`` dict: three mechanics twins +
     the consensus / metrics Steps + the shared coupling stores."""
     bp = _resolve_blueprint(blueprint_src)
@@ -73,7 +73,7 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
         "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "cpm_temp": float(cpm_temp)},
         "inputs": {"footprints": ["vertex_footprints"], "offsets": ["offsets"]},
         "outputs": {"positions": ["cpm_positions"], "cpm_area": ["target_size"],
-                    "cpm_labels": ["cpm_labels"]},
+                    "cpm_labels": ["cpm_labels"], "cpm_to_bid": ["cpm_to_bid"]},
     }
 
     consensus = {
@@ -89,15 +89,27 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
         "outputs": {"consensus_spread": ["consensus_spread"], "n_cells": ["n_cells"]},
     }
 
+    # Terminal overlay renderer: same 4-panel HTML the monolith wrote, from the stores.
+    out_path = str(workspace_root() / "workspace" / "reports" / "assets"
+                   / (str(overlay_out).replace("/", "_") + ".html"))
+    render = {
+        "_type": "step", "address": "local:TriRenderStep",
+        "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "out_path": out_path},
+        "inputs": {"cpm_labels": ["cpm_labels"], "cpm_to_bid": ["cpm_to_bid"],
+                   "vertex_footprints": ["vertex_footprints"], "munk_footprints": ["munk_footprints"]},
+        "outputs": {"n_frames": ["render_state"]},
+    }
+
     return {
         # --- shared coupling + metric stores (empty-but-typed starting values) ---
         "vertex_positions": {}, "munk_positions": {}, "cpm_positions": {},
         "vertex_footprints": {}, "munk_footprints": {},
-        "target_size": {}, "nudge": {}, "offsets": {}, "cpm_labels": [],
-        "consensus_spread": 0.0, "n_cells": 0,
+        "target_size": {}, "nudge": {}, "offsets": {},
+        "cpm_labels": [], "cpm_to_bid": {},
+        "consensus_spread": 0.0, "n_cells": 0, "render_state": 0,
         # --- nodes ---
         "vertex": vnode, "munk": mnode, "cpm": cpm_node,
-        "consensus": consensus, "metrics": metrics,
+        "consensus": consensus, "metrics": metrics, "render": render,
     }
 
 
@@ -126,4 +138,5 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
 )
 def tri_coupled(core=None, blueprint=None, cpm_res: int = 3, cpm_temp: float = 1.0,
                 munk_squish: float = 0.8, overlay_out: str = "tri_coupled") -> dict:
-    return {"state": tri_coupled_state(blueprint or str(_PATCH), cpm_res, cpm_temp, munk_squish)}
+    return {"state": tri_coupled_state(blueprint or str(_PATCH), cpm_res, cpm_temp,
+                                       munk_squish, overlay_out)}
