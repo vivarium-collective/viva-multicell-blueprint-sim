@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from viva_multicell_blueprint.backends.cpm_backend import CPMBackend
 from viva_multicell_blueprint.backends.munk_backend import MunkBackend
+from viva_multicell_blueprint.backends.tri_munk import TriMunkBackend
 from viva_multicell_blueprint.backends.vertex_backend import VertexBackend
 
-__all__ = ["CPMBackend", "VertexBackend", "MunkBackend"]
+__all__ = ["CPMBackend", "VertexBackend", "MunkBackend", "TriMunkBackend"]
