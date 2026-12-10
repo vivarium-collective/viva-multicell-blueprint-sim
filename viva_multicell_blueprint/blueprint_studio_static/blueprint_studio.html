@@ -1223,6 +1223,17 @@ function renameActorType(oldName, newName){
     }
   });
 }
+// Deleting an actor: drop every reference to its type from the remaining roster —
+// adhesion partners and kill/transition capabilities that targeted it — so Compile
+// doesn't warn about dangling references. (The compiler also reconciles the
+// environment's preserved initial_state/rules, which live in #bp, not the roster.)
+function removeActorRefs(name){
+  if(!name) return;
+  actors.forEach(x=>{
+    if(x.adhesion && Object.prototype.hasOwnProperty.call(x.adhesion, name)) delete x.adhesion[name];
+    if(x.capabilities) x.capabilities = x.capabilities.filter(c=> !((TYPE_REF_PARAMS[c.verb]||[]).some(p=>c[p]===name)));
+  });
+}
 // Renames applied to the actor roster but not yet to the environment blueprint.
 // The compiler regenerates cell_types + kill/transition rules + adhesion from the
 // actors, but PRESERVES other rules (allee/recovery/resistance/...), initial_state,
@@ -1329,7 +1340,7 @@ $("#actor-cards").addEventListener("click", async ev=>{
   const b = ev.target.closest("[data-act]"); if(!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
   const i = +b.dataset.i, a = actors[i], act = b.dataset.act;
   if(act==="toggle"){ if(actorOpen.has(a._uid)) actorOpen.delete(a._uid); else actorOpen.add(a._uid); renderActors(); }
-  else if(act==="rm"){ actorOpen.delete(a._uid); actors.splice(i,1); renderActors(); }
+  else if(act==="rm"){ const gone=a.type_name; actorOpen.delete(a._uid); actors.splice(i,1); removeActorRefs(gone); renderActors(); }
   else if(act==="rmcap"){ a.capabilities.splice(+b.dataset.j,1); renderActors(); }
   else if(act==="rmadh"){ if(a.adhesion) delete a.adhesion[b.dataset.k]; renderActors(); }
   else if(act==="addadh"){
