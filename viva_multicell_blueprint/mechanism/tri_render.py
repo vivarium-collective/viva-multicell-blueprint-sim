@@ -83,8 +83,10 @@ class TriRenderStep(Step):
         vfoot = inputs.get("vertex_footprints") or {}
         mfoot = inputs.get("munk_footprints") or {}
         cpm_to_bid = {int(k): v for k, v in (inputs.get("cpm_to_bid") or {}).items()}
-        # Nothing to draw before the CPM twin has initialised; dedupe re-fires in a step.
-        sig = (len(labels), tuple(labels[:16]), len(vfoot), len(mfoot))
+        # Nothing to draw before the CPM twin has initialised; dedupe re-fires within a step.
+        # Hash the FULL label field: the grid corner is constant while the interior evolves,
+        # so a prefix signature would wrongly dedupe every step after the first.
+        sig = hash(np.asarray(labels, np.int64).tobytes())
         if not labels or sig == self._last_sig:
             return {"n_frames": len(self._frames)}
         self._last_sig = sig
