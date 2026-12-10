@@ -62,3 +62,40 @@ class TriConsensusStep(Step):
         offsets = {bid: [consensus[bid][0] - vp[bid][0], consensus[bid][1] - vp[bid][1]]
                    for bid in consensus if bid in vp}
         return {"nudge": consensus, "offsets": offsets}
+
+
+class TriMetricsStep(Step):
+    """The tri-coupled composite's observables, from the three position maps:
+
+    * ``consensus_spread`` — mean over cells of the max pairwise distance between the
+      cell's CPM, vertex and munk centroids (how far the three paradigms still disagree;
+      falls as they converge). Lifted from ``TriCoupledProcess._spread``.
+    * ``n_cells`` — number of cells present in all three paradigms.
+    """
+
+    config_schema = {}
+
+    def inputs(self):
+        return {
+            "cpm_positions": "map[list[float]]",
+            "vertex_positions": "map[list[float]]",
+            "munk_positions": "map[list[float]]",
+        }
+
+    def outputs(self):
+        return {"consensus_spread": "overwrite[float]", "n_cells": "overwrite[integer]"}
+
+    def update(self, inputs):
+        import math
+
+        cp = _posmap(inputs.get("cpm_positions"))
+        vp = _posmap(inputs.get("vertex_positions"))
+        mp = _posmap(inputs.get("munk_positions"))
+        ks = set(cp) & set(vp) & set(mp)
+        if not ks:
+            return {"consensus_spread": 0.0, "n_cells": len(cp or vp or mp)}
+        vals = []
+        for k in ks:
+            ps = [cp[k], vp[k], mp[k]]
+            vals.append(max(math.hypot(a[0] - b[0], a[1] - b[1]) for a in ps for b in ps))
+        return {"consensus_spread": float(np.mean(vals)), "n_cells": len(ks)}
