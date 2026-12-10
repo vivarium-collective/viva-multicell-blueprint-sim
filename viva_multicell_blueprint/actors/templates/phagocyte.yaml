@@ -1,0 +1,16 @@
+actor: phagocyte
+label: Phagocyte (macrophage)
+type_name: M
+size: 25
+adhesion:
+  self: 10
+  medium: 10
+capabilities:
+- verb: chemotaxis
+  field: virus
+  strength: 5000
+- verb: kills
+  target: I
+  rate_expr: '0.3'
+- verb: recruited
+  lineage: macrophage

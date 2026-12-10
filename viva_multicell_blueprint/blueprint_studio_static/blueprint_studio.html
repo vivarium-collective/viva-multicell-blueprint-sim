@@ -18,8 +18,13 @@
   }}
   :root[data-theme="dark"]{ --bg:#16161a; --fg:#ececf1; --muted:#a0a0ad; --line:#2c2c34; --card:#1e1e24; --accentbg:#16301b; --code:#1e1e24; }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  .wrap{max-width:980px;margin:0 auto;padding:28px 16px 64px}
+  html,body{min-width:0;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+  /* Side padding scales with width so the panel stays usable when docked narrow. */
+  .wrap{max-width:none;margin:0;padding:24px clamp(12px,2.4vw,36px) 56px}
+  .studio-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 4px}
+  .studio-head h1{margin:0}
+  #open-tab{margin-left:auto;flex:0 0 auto;white-space:nowrap}
   h1{font-size:22px;margin:0 0 4px}
   .sub{color:var(--muted);margin:0 0 22px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
@@ -120,11 +125,49 @@
   .addbtn{margin-top:10px;border:1px dashed var(--line);background:transparent;color:var(--accent);
           border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
   .addbtn:hover{border-color:var(--accent);background:var(--accentbg)}
+  /* actors panel */
+  .ac-count{color:var(--muted);font-weight:400;font-size:13px;margin-left:4px}
+  .ac-empty{color:var(--muted);font-size:13px;padding:8px 2px}
+  .actor-card{border:1px solid var(--line);border-radius:8px;margin-top:6px;background:var(--bg)}
+  .actor-card .ac-head{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;user-select:none}
+  .actor-card .ac-head:hover{background:var(--card)}
+  .actor-card.open .ac-head{border-bottom:1px solid var(--line)}
+  .ac-chev{color:var(--muted);font-size:11px;width:12px;flex:none;text-align:center}
+  .ac-name{font-weight:700}
+  .ac-summary{font-size:12px;color:var(--muted)}
+  .ac-head .ac-rm{margin-left:auto}
+  .actor-card .ac-body{padding:8px 10px 10px}
+  .actor-card .ac-sub{font-size:12px;color:var(--muted)}
+  .actor-card ul.ac-caps{margin:6px 0 0;padding-left:18px;font-size:12.5px;font-family:ui-monospace,monospace}
+  .ac-caps li{margin:2px 0}
+  .ac-caps .cap-verb{color:var(--rulec);font-weight:600}
+  .ac-nocap{list-style:none;color:var(--muted)}
+  .ac-addcap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+  .ac-addlbl{font-weight:600;font-size:12px}
+  /* editable actor properties */
+  .ac-props{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+  .ac-field{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted)}
+  .ac-field:not(.ac-field-sm){flex:1;min-width:140px}
+  .ac-field input{font-weight:400;width:100%}
+  .ac-field-sm input{width:90px}
+  .ac-check{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+  .ac-adh{margin-bottom:10px}
+  .ac-fieldlbl{font-size:12px;font-weight:600;margin-bottom:5px}
+  .ac-adh-rows{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .ac-adh-row{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:7px;padding:3px 3px 3px 8px;background:var(--bg)}
+  .ac-adh-k{font-size:12px}
+  .ac-adh-row input{width:60px}
+  .ac-adh-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .ac-diag{font-size:12px;margin:2px 0}
+  .ac-diag.error{color:var(--err)} .ac-diag.warning{color:#b7791f} .ac-diag.info{color:var(--muted)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Blueprint Studio</h1>
+  <div class="studio-head">
+    <h1>Blueprint Studio</h1>
+    <button type="button" class="btn-mini" id="open-tab" title="Open this Studio in its own browser tab">Open in new tab &#8599;</button>
+  </div>
   <p class="sub">A backend-neutral blueprint — its initial conditions and model components, laid out to read and poke at. Pick a mechanics engine and run it; results land in the Simulations DB.</p>
 
   <div class="card">
@@ -139,6 +182,19 @@
       <option value="mibitof">MIBI-TOF colon — full FOV (~1016 cells, heavy)</option>
     </select>
     <p class="hint" id="tplhint"></p>
+  </div>
+
+  <!-- ACTORS PANEL (actor-centric authoring; Compile writes the blueprint YAML below) -->
+  <div class="card" id="actors-panel">
+    <strong>Actors</strong><span id="actor-count" class="ac-count"></span>
+    <span class="hint">Each cell type is an actor. Click one to edit its capabilities, then <strong>Compile</strong> to write the blueprint below.</span>
+    <div style="margin-top:8px">
+      <select id="actor-pick"></select>
+      <button class="addbtn" id="actor-add" style="margin-top:0">+ Add</button>
+      <button class="addbtn" id="actor-compile" style="margin-top:0">Compile &#8595;</button>
+    </div>
+    <div id="actor-cards"></div>
+    <div id="actor-diags"></div>
   </div>
 
   <!-- ABOUT (always visible, above the view toggle) -->
@@ -781,12 +837,16 @@ async function applyTemplate(){
   $("#bp").readOnly = false;   // every draft model is editable — nothing is read-only
   $("#tplhint").textContent = t.hint;
   if(t.fetch){
-    try{ const r = await fetch(t.fetch); if(r.ok) $("#bp").value = await r.text(); }
-    catch(e){ $("#bp").value = "# could not load the Sego blueprint ("+e+")\n"; }
+    try{ const r = await fetch(t.fetch);
+         if(r.ok) $("#bp").value = await r.text();
+         else $("#bp").value = "# could not load "+t.fetch+" (HTTP "+r.status+")\n"; }
+    catch(e){ $("#bp").value = "# could not load "+t.fetch+" ("+e+")\n"; }
   }
   render($("#bp").value);
+  await actorLift();            // prefill the Actors panel from this blueprint's roster
 }
 $("#tpl").addEventListener("change", applyTemplate);
+// Defined with the other actor helpers below (hoisted); runs on each blueprint load.
 
 // re-render structured view as the YAML is edited (debounced)
 let _t=null;
@@ -818,8 +878,8 @@ $("#components").addEventListener("click",(e)=>{
   }
   if(out!=null) rerender(out);
 });
-
-applyTemplate();
+// The initial blueprint load runs at the end of the script (after the actor state
+// is declared) so applyTemplate's actorLift() can prefill the Actors panel.
 renderSavedRuns();
 
 (async function checkBackend(){
@@ -1136,6 +1196,228 @@ $("#run").addEventListener("click", async () => {
     startRun(eng, steps, overridesBase, tpl).then(r => { if(r) pollRun(r.runId, r.el, r.eng, r.art); });
   }
 });
+
+// ---- Actors panel -----------------------------------------------------------
+const actors = [];
+let actorCatalog = {templates:[], library:[]};
+let _actorUid = 0;
+const actorOpen = new Set();                 // which actors (by _uid) are expanded
+function actorUid(a){ if(a._uid==null) a._uid = ++_actorUid; return a; }
+const ACTOR_VERBS = ["chemotaxis","secretes","consumes","kills","becomes","recruited"];
+function actorEsc(x){ return String(x).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function actorParam(v){ if(v!=="" && !isNaN(Number(v))) return Number(v); if(v==="true") return true; if(v==="false") return false; return v; }
+function actorMsg(sev,msg){ const d=document.createElement("div"); d.className="ac-diag "+sev; d.textContent=msg; $("#actor-diags").appendChild(d); }
+// Capability params that hold another actor's type name (so a rename can follow them).
+// field verbs use `field` and `recruited` uses `lineage` — neither is a type, so skip.
+const TYPE_REF_PARAMS = { kills: ["target", "to"], becomes: ["to"] };
+// Rename a cell type everywhere it is referenced: kill/transition targets and any
+// adhesion partner keyed by that type, across every actor (self included).
+function renameActorType(oldName, newName){
+  if(!oldName || !newName || oldName===newName) return;
+  actors.forEach(x=>{
+    (x.capabilities||[]).forEach(c=>{
+      (TYPE_REF_PARAMS[c.verb]||[]).forEach(p=>{ if(c[p]===oldName) c[p]=newName; });
+    });
+    if(x.adhesion && Object.prototype.hasOwnProperty.call(x.adhesion, oldName)){
+      const v = x.adhesion[oldName]; delete x.adhesion[oldName]; x.adhesion[newName] = v;
+    }
+  });
+}
+// Renames applied to the actor roster but not yet to the environment blueprint.
+// The compiler regenerates cell_types + kill/transition rules + adhesion from the
+// actors, but PRESERVES other rules (allee/recovery/resistance/...), initial_state,
+// immune.types and per-type field entries from the environment — so a rename must be
+// replayed into #bp at Compile time or those references dangle.
+let pendingRenames = [];
+function renameInBlueprint(bp, old, nw){
+  if(!bp || typeof bp!=="object" || !old || !nw || old===nw) return;
+  (bp.rules||[]).forEach(r=>{ ["from","to","target","killer"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
+  const is = bp.initial_state||{};
+  if(is.block && is.block.type===old) is.block.type=nw;
+  (is.extra_blocks||[]).forEach(b=>{ if(b && b.type===old) b.type=nw; });
+  if(is.infected_seed && is.infected_seed.type===old) is.infected_seed.type=nw;
+  if(bp.immune && bp.immune.types) Object.keys(bp.immune.types).forEach(k=>{ if(bp.immune.types[k]===old) bp.immune.types[k]=nw; });
+  (bp.fields||[]).forEach(f=>{ ["chemotaxis","secretion","uptake"].forEach(lk=>{ (f[lk]||[]).forEach(e=>{ if(e && e.type===old) e.type=nw; }); }); });
+  (bp.cell_types||[]).forEach(c=>{ if(c.name===old) c.name=nw; });
+  (bp.adhesion||[]).forEach(r=>{ ["a","b"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
+}
+function renderActors(){
+  const box = $("#actor-cards"); box.innerHTML = "";
+  const n = actors.length;
+  const countEl = $("#actor-count"); if(countEl) countEl.textContent = n ? "("+n+")" : "";
+  if(!n){
+    box.innerHTML = '<div class="ac-empty">No actors yet. Choose a starting blueprint above — its cell types load here — or pick one and press <strong>+ Add</strong>.</div>';
+    return;
+  }
+  actors.forEach((a,i)=>{
+    actorUid(a);
+    const open = actorOpen.has(a._uid);
+    const ncap = (a.capabilities||[]).length;
+    const nadh = Object.keys(a.adhesion||{}).length;
+    const adh = Object.entries(a.adhesion||{}).map(([k,v])=>k+": "+v).join(", ") || "none";
+    const caps = (a.capabilities||[]).map((c,j)=>{
+      const {verb,...p} = c;
+      const ps = Object.entries(p).map(([k,v])=>k+"="+(typeof v==="object"?JSON.stringify(v):v)).join(" ");
+      return `<li><span class="cap-verb">${actorEsc(verb)}</span> ${actorEsc(ps)} <button class="xbtn" data-i="${i}" data-j="${j}" data-act="rmcap" title="Remove capability">&times;</button></li>`;
+    }).join("");
+    const card = document.createElement("div");
+    card.className = "actor-card" + (open?" open":"");
+    const summary = `size ${actorEsc(a.size)} &middot; ${ncap} cap${ncap===1?"":"s"}${nadh?" &middot; "+nadh+" adhesion":""}`;
+    let html =
+      `<div class="ac-head" data-i="${i}" data-act="toggle">
+         <span class="ac-chev">${open?"▾":"▸"}</span>
+         <strong class="ac-name">${actorEsc(a.type_name)}</strong>
+         <span class="ac-summary">${summary}</span>
+         <button class="xbtn ac-rm" data-i="${i}" data-act="rm" title="Remove this actor">&times;</button>
+       </div>`;
+    if(open){
+      const adhRows = Object.entries(a.adhesion||{}).map(([k,v])=>
+        `<span class="ac-adh-row"><code class="ac-adh-k">${actorEsc(k)}</code>`
+        + `<input class="ein" type="number" step="1" data-i="${i}" data-act="adhval" data-k="${actorEsc(k)}" value="${actorEsc(v)}">`
+        + `<button class="xbtn" data-i="${i}" data-act="rmadh" data-k="${actorEsc(k)}" title="Remove adhesion">&times;</button></span>`).join("");
+      html +=
+      `<div class="ac-body">
+         <div class="ac-props">
+           <label class="ac-field">Name<input class="ein" data-i="${i}" data-act="name" value="${actorEsc(a.type_name)}"></label>
+           <label class="ac-field ac-field-sm">Size<input class="ein" type="number" min="1" step="1" data-i="${i}" data-act="size" value="${actorEsc(a.size)}"></label>
+           <label class="ac-check"><input type="checkbox" data-i="${i}" data-act="mobile"${a.mobile?" checked":""}> mobile</label>
+         </div>
+         <div class="ac-adh">
+           <div class="ac-fieldlbl">Adhesion <span class="muted" style="font-weight:400">— strength to each neighbour (self · medium · another type)</span></div>
+           <div class="ac-adh-rows">${adhRows||'<span class="ac-nocap">none</span>'}</div>
+           <div class="ac-adh-add">
+             <input class="ein" data-i="${i}" data-act="adhpartner" placeholder="partner e.g. self" size="12">
+             <input class="ein" type="number" step="1" data-i="${i}" data-act="adhstrength" placeholder="strength" style="width:80px">
+             <button class="addbtn" style="margin:0" data-i="${i}" data-act="addadh">Add</button>
+           </div>
+         </div>
+         <ul class="ac-caps">${caps||'<li class="ac-nocap">no capabilities yet</li>'}</ul>
+         <div class="ac-addcap">
+           <span class="ac-addlbl">Add capability:</span>
+           <select data-i="${i}" data-act="verb">${ACTOR_VERBS.map(v=>`<option>${v}</option>`).join("")}</select>
+           <input class="ein" data-i="${i}" data-act="params" placeholder="params e.g. field=ifn rate=0.1" size="24">
+           <button class="addbtn" style="margin:0" data-i="${i}" data-act="addcap">Add</button>
+           <button class="addbtn" style="margin:0" data-i="${i}" data-act="save" title="Save this actor to the library">&#9733; Save</button>
+         </div>
+       </div>`;
+    }
+    card.innerHTML = html;
+    box.appendChild(card);
+  });
+}
+async function actorFetchCatalog(){
+  const r = await fetch(`${PLUGIN_API}/actors`);
+  if(!r.ok) throw new Error("GET /actors "+r.status);
+  actorCatalog = await r.json();
+  const sel = $("#actor-pick");
+  sel.innerHTML = [...(actorCatalog.templates||[]).map(t=>({...t,k:"template"})), ...(actorCatalog.library||[]).map(t=>({...t,k:"library"}))]
+    .map(t=>`<option value="${actorEsc(t.actor)}" data-src="${t.source||t.k}">${actorEsc(t.label||t.actor)} (${t.source||t.k})</option>`).join("");
+}
+async function actorAdd(){
+  $("#actor-diags").innerHTML = "";
+  const id = $("#actor-pick").value;
+  if(!id){ actorMsg("info","Nothing to add yet — no templates or saved actors."); return; }
+  try{
+    const r = await fetch(`${PLUGIN_API}/actors/${encodeURIComponent(id)}`);
+    if(!r.ok) throw new Error("GET /actors/"+id+" "+r.status);
+    const a = await r.json(); actorUid(a); actors.unshift(a); actorOpen.add(a._uid);  // new actor on top, expanded
+    renderActors();
+  }catch(e){ actorMsg("error", e.message); }
+}
+$("#actor-add").onclick = actorAdd;
+$("#actor-cards").addEventListener("click", async ev=>{
+  const b = ev.target.closest("[data-act]"); if(!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
+  const i = +b.dataset.i, a = actors[i], act = b.dataset.act;
+  if(act==="toggle"){ if(actorOpen.has(a._uid)) actorOpen.delete(a._uid); else actorOpen.add(a._uid); renderActors(); }
+  else if(act==="rm"){ actorOpen.delete(a._uid); actors.splice(i,1); renderActors(); }
+  else if(act==="rmcap"){ a.capabilities.splice(+b.dataset.j,1); renderActors(); }
+  else if(act==="rmadh"){ if(a.adhesion) delete a.adhesion[b.dataset.k]; renderActors(); }
+  else if(act==="addadh"){
+    const card = b.closest(".actor-card");
+    const p = card.querySelector('[data-act="adhpartner"]').value.trim();
+    const s = Number(card.querySelector('[data-act="adhstrength"]').value);
+    if(p && !Number.isNaN(s)){ (a.adhesion = a.adhesion||{})[p] = s; renderActors(); }
+  }
+  else if(act==="addcap"){
+    const card = b.closest(".actor-card");
+    const cap = {verb: card.querySelector('[data-act="verb"]').value};
+    card.querySelector('[data-act="params"]').value.trim().split(/\s+/).filter(Boolean).forEach(kv=>{
+      const k = kv.indexOf("="); if(k>0) cap[kv.slice(0,k)] = actorParam(kv.slice(k+1)); });
+    (a.capabilities = a.capabilities||[]).push(cap); renderActors();
+  }else if(act==="save"){
+    $("#actor-diags").innerHTML = "";
+    try{
+      const {_uid, ...clean} = a;   // drop the UI-only tracking id before saving
+      const r = await fetch(`${PLUGIN_API}/actors/${encodeURIComponent(a.actor)}`,
+        {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(clean)});
+      if(!r.ok) throw new Error("save failed: "+r.status+" "+(await r.text()));
+      actorMsg("info","Saved '"+a.actor+"' to the library.");
+      await actorFetchCatalog();   // the saved actor now appears in the picker
+    }catch(e){ actorMsg("error", e.message); }
+  }
+});
+// Edit an actor's identity / properties in place (fires on blur / Enter).
+$("#actor-cards").addEventListener("change", ev=>{
+  const b = ev.target.closest("[data-act]"); if(!b) return;
+  const i = +b.dataset.i, a = actors[i]; if(!a) return;
+  const act = b.dataset.act;
+  if(act==="name"){ const v=b.value.trim(); if(v && v!==a.type_name){ pendingRenames.push({from:a.type_name, to:v}); renameActorType(a.type_name, v); a.type_name = v; } renderActors(); }
+  else if(act==="size"){ const v=Number(b.value); if(v>0) a.size = v; renderActors(); }
+  else if(act==="mobile"){ a.mobile = b.checked; }
+  else if(act==="adhval"){ const v=Number(b.value); if(!Number.isNaN(v)) (a.adhesion=a.adhesion||{})[b.dataset.k]=v; }
+});
+$("#actor-compile").onclick = async ()=>{
+  $("#actor-diags").innerHTML = "";
+  let env = {};
+  try{ env = (window.jsyaml && $("#bp").value.trim()) ? (window.jsyaml.load($("#bp").value) || {}) : {}; }catch(e){ env = {}; }
+  // Replay actor renames into the environment's preserved sections before compiling.
+  pendingRenames.forEach(({from, to})=>renameInBlueprint(env, from, to));
+  try{
+    const r = await fetch(`${PLUGIN_API}/compile`,
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({actors: actors.map(({_uid, ...a})=>a), environment:env})});
+    if(!r.ok) throw new Error("compile failed: "+r.status+" "+(await r.text()));
+    const res = await r.json();
+    if(res.yaml){ $("#bp").value = res.yaml; render($("#bp").value); pendingRenames = []; }
+    (res.diagnostics||[]).forEach(d=>actorMsg(d.severity||"info", (d.path?d.path+": ":"")+d.message));
+    if(!(res.diagnostics||[]).length) actorMsg("info","Compiled "+actors.length+" actor(s) into the blueprint.");
+  }catch(e){ actorMsg("error", e.message); }
+};
+// Replace the Actors panel with the roster lifted from the current blueprint YAML.
+async function actorLift(){
+  const txt = $("#bp").value;
+  if(!txt.trim() || /^#\s*(loading|could not load)/i.test(txt)) return;
+  let bp; try{ bp = window.jsyaml ? window.jsyaml.load(txt) : null; }catch(e){ return; }
+  if(!bp || typeof bp!=="object") return;
+  try{
+    const r = await fetch(`${PLUGIN_API}/lift`,
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({blueprint: bp})});
+    if(!r.ok) return;
+    const res = await r.json();
+    actors.length = 0; actorOpen.clear();
+    (res.actors||[]).forEach(a=>{ actorUid(a); actors.push(a); });   // full roster, collapsed
+    renderActors();
+  }catch(e){ /* non-fatal: leave the panel as-is */ }
+}
+renderActors();
+actorFetchCatalog().catch(e=>actorMsg("error","load actors: "+e.message));  // populate the picker at load
+applyTemplate();   // load the default blueprint, render it, and lift its roster into the Actors panel
+
+// Open this Studio in its own browser tab (same self-contained page).
+$("#open-tab").onclick = ()=> window.open(location.href, "_blank", "noopener");
+
+// Page mode: the host (#viv-content) flows naturally and scrolls, so report our
+// content height to the hosting panel (panel.js) and let it size the iframe to fit.
+// Harmless in a standalone tab (no parent listener).
+(function(){
+  let _ph=null;
+  function postHeight(){ try{ parent.postMessage({type:"bp-studio-height",
+    height: Math.ceil(document.documentElement.scrollHeight)}, "*"); }catch(e){} }
+  function schedule(){ clearTimeout(_ph); _ph=setTimeout(postHeight, 80); }
+  window.addEventListener("load", schedule);
+  window.addEventListener("resize", schedule);
+  if(window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+  schedule();
+})();
 </script>
 </body>
 </html>

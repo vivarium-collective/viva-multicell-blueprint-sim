@@ -1,0 +1,8 @@
+actor: epithelium
+label: Epithelial cell
+type_name: H
+size: 25
+capabilities:
+- verb: becomes
+  to: I
+  rate_expr: 0.2 * field['virus']
