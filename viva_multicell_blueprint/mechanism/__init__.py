@@ -12,7 +12,6 @@ from viva_multicell_blueprint.mechanism.actuation import CellActuationMergeStep
 from viva_multicell_blueprint.mechanism.bounded_particles import BoundedParticlesProcess
 from viva_multicell_blueprint.mechanism.counts import CellCountStep
 from viva_multicell_blueprint.mechanism.fateful_tissue import FatefulTissueProcess
-from viva_multicell_blueprint.mechanism.tri_coupled import TriCoupledProcess
 from viva_multicell_blueprint.mechanism.tri_cpm_follower import (
     CPMShapeFollowerProcess,
     FreeCPMFollowerProcess,
@@ -27,9 +26,7 @@ from viva_multicell_blueprint.mechanism.particle_confinement import (
     ParticleConfinementProcess,
     ParticleRenderStep,
 )
-from viva_multicell_blueprint.mechanism.divergence_compare import DivergenceCompareProcess
-from viva_multicell_blueprint.mechanism.fateful_consensus import FatefulConsensusProcess
-from viva_multicell_blueprint.mechanism.particle_consensus import ParticleConsensusProcess
+from viva_multicell_blueprint.mechanism.fate_dynamics import FateDynamicsProcess, FateRenderStep
 from viva_multicell_blueprint.mechanism.heterotypic_regions import HeterotypicRegionsProcess
 from viva_multicell_blueprint.mechanism.fields import FieldProcess
 from viva_multicell_blueprint.mechanism.immune import ImmuneRecruitmentProcess
@@ -41,7 +38,6 @@ __all__ = [
     "CellActuationMergeStep",
     "BoundedParticlesProcess",
     "FatefulTissueProcess",
-    "TriCoupledProcess",
     "CPMShapeFollowerProcess",
     "FreeCPMFollowerProcess",
     "DivergenceRenderStep",
@@ -51,9 +47,8 @@ __all__ = [
     "TriRenderStep",
     "ParticleConfinementProcess",
     "ParticleRenderStep",
-    "DivergenceCompareProcess",
-    "FatefulConsensusProcess",
-    "ParticleConsensusProcess",
+    "FateDynamicsProcess",
+    "FateRenderStep",
     "HeterotypicRegionsProcess",
     "CellCountStep",
     "FieldProcess",
