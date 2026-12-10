@@ -63,13 +63,17 @@ def test_plugin_name_is_blueprint_studio():
     assert plugin.name == "blueprint-studio"
 
 
-def test_ui_manifest_has_one_blueprint_studio_panel():
+def test_ui_manifest_declares_studio_page_and_new_tab_launchers():
     _plugin, c = _contributions()
     assert c.ui_manifest is not None and c.ui_manifest.is_file()
     manifest = json.loads(c.ui_manifest.read_text())
     panels = manifest.get("panels") or []
-    assert len(panels) == 1
-    assert panels[0]["title"] == "Blueprint Studio"
+    by_id = {p["id"]: p for p in panels}
+    # the in-app full page (owns the main content area) + a "new tab" launcher
+    assert by_id["blueprint-studio"]["title"] == "Blueprint Studio"
+    assert by_id["blueprint-studio"]["mode"] == "page"
+    assert by_id["blueprint-studio-tab"]["mode"] == "window"
+    assert by_id["blueprint-studio-tab"]["url"].endswith("blueprint_studio.html")
 
 
 def test_static_dir_ships_the_studio_html():

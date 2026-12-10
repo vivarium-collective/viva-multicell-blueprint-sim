@@ -19,7 +19,7 @@
   :root[data-theme="dark"]{ --bg:#16161a; --fg:#ececf1; --muted:#a0a0ad; --line:#2c2c34; --card:#1e1e24; --accentbg:#16301b; --code:#1e1e24; }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  .wrap{max-width:980px;margin:0 auto;padding:28px 16px 64px}
+  .wrap{max-width:none;margin:0;padding:28px 40px 64px}
   h1{font-size:22px;margin:0 0 4px}
   .sub{color:var(--muted);margin:0 0 22px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
@@ -154,8 +154,7 @@
     <span class="hint">Build cells from capabilities, then Compile into the blueprint YAML.</span>
     <div style="margin-top:8px">
       <select id="actor-pick"></select>
-      <button class="addbtn" id="actor-add-tpl" style="margin-top:0">+ from template</button>
-      <button class="addbtn" id="actor-add-lib" style="margin-top:0">&#10515; from library</button>
+      <button class="addbtn" id="actor-add" style="margin-top:0">+ Add</button>
       <button class="addbtn" id="actor-compile" style="margin-top:0">Compile &#8595;</button>
     </div>
     <div id="actor-cards"></div>
@@ -802,12 +801,16 @@ async function applyTemplate(){
   $("#bp").readOnly = false;   // every draft model is editable — nothing is read-only
   $("#tplhint").textContent = t.hint;
   if(t.fetch){
-    try{ const r = await fetch(t.fetch); if(r.ok) $("#bp").value = await r.text(); }
-    catch(e){ $("#bp").value = "# could not load the Sego blueprint ("+e+")\n"; }
+    try{ const r = await fetch(t.fetch);
+         if(r.ok) $("#bp").value = await r.text();
+         else $("#bp").value = "# could not load "+t.fetch+" (HTTP "+r.status+")\n"; }
+    catch(e){ $("#bp").value = "# could not load "+t.fetch+" ("+e+")\n"; }
   }
   render($("#bp").value);
+  await actorLift();            // prefill the Actors panel from this blueprint's roster
 }
 $("#tpl").addEventListener("change", applyTemplate);
+// Defined with the other actor helpers below (hoisted); runs on each blueprint load.
 
 // re-render structured view as the YAML is edited (debounced)
 let _t=null;
@@ -839,8 +842,8 @@ $("#components").addEventListener("click",(e)=>{
   }
   if(out!=null) rerender(out);
 });
-
-applyTemplate();
+// The initial blueprint load runs at the end of the script (after the actor state
+// is declared) so applyTemplate's actorLift() can prefill the Actors panel.
 renderSavedRuns();
 
 (async function checkBackend(){
@@ -1198,21 +1201,17 @@ async function actorFetchCatalog(){
   sel.innerHTML = [...(actorCatalog.templates||[]).map(t=>({...t,k:"template"})), ...(actorCatalog.library||[]).map(t=>({...t,k:"library"}))]
     .map(t=>`<option value="${actorEsc(t.actor)}" data-src="${t.source||t.k}">${actorEsc(t.label||t.actor)} (${t.source||t.k})</option>`).join("");
 }
-async function actorAdd(wantLibrary){
+async function actorAdd(){
   $("#actor-diags").innerHTML = "";
+  const id = $("#actor-pick").value;
+  if(!id){ actorMsg("info","Nothing to add yet — no templates or saved actors."); return; }
   try{
-    await actorFetchCatalog();
-    const opts = [...$("#actor-pick").options].filter(o=>(o.dataset.src==="library")===wantLibrary);
-    if(!opts.length){ actorMsg("info", wantLibrary?"Library is empty - save an actor first.":"No templates available."); return; }
-    $("#actor-pick").innerHTML = opts.map(o=>o.outerHTML).join("");
-    const id = $("#actor-pick").value;
     const r = await fetch(`${PLUGIN_API}/actors/${encodeURIComponent(id)}`);
     if(!r.ok) throw new Error("GET /actors/"+id+" "+r.status);
     actors.push(await r.json()); renderActors();
   }catch(e){ actorMsg("error", e.message); }
 }
-$("#actor-add-tpl").onclick = ()=>actorAdd(false);
-$("#actor-add-lib").onclick = ()=>actorAdd(true);
+$("#actor-add").onclick = actorAdd;
 $("#actor-cards").addEventListener("click", async ev=>{
   const b = ev.target.closest("[data-act]"); if(!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
   const i = +b.dataset.i, a = actors[i], act = b.dataset.act;
@@ -1231,6 +1230,7 @@ $("#actor-cards").addEventListener("click", async ev=>{
         {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(a)});
       if(!r.ok) throw new Error("save failed: "+r.status+" "+(await r.text()));
       actorMsg("info","Saved '"+a.actor+"' to the library.");
+      await actorFetchCatalog();   // the saved actor now appears in the picker
     }catch(e){ actorMsg("error", e.message); }
   }
 });
@@ -1248,7 +1248,24 @@ $("#actor-compile").onclick = async ()=>{
     if(!(res.diagnostics||[]).length) actorMsg("info","Compiled "+actors.length+" actor(s) into the blueprint.");
   }catch(e){ actorMsg("error", e.message); }
 };
+// Replace the Actors panel with the roster lifted from the current blueprint YAML.
+async function actorLift(){
+  const txt = $("#bp").value;
+  if(!txt.trim() || /^#\s*(loading|could not load)/i.test(txt)) return;
+  let bp; try{ bp = window.jsyaml ? window.jsyaml.load(txt) : null; }catch(e){ return; }
+  if(!bp || typeof bp!=="object") return;
+  try{
+    const r = await fetch(`${PLUGIN_API}/lift`,
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({blueprint: bp})});
+    if(!r.ok) return;
+    const res = await r.json();
+    actors.length = 0; (res.actors||[]).forEach(a=>actors.push(a));
+    renderActors();
+  }catch(e){ /* non-fatal: leave the panel as-is */ }
+}
 renderActors();
+actorFetchCatalog().catch(e=>actorMsg("error","load actors: "+e.message));  // populate the picker at load
+applyTemplate();   // load the default blueprint, render it, and lift its roster into the Actors panel
 </script>
 </body>
 </html>
