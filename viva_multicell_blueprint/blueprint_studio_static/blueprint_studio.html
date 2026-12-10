@@ -59,12 +59,8 @@
   .engine small{display:block;color:var(--muted);font-weight:400;margin-top:3px}
   button.run{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:12px 22px;font-size:15px;font-weight:600;cursor:pointer}
   button.run:disabled{opacity:.5;cursor:default}
-  /* Process-bigraph spec section */
-  .spec-sub{margin-top:14px}
-  .spec-cur-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .spec-run-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13px;margin-top:6px}
-  .spec-run-row .saved-when{font-size:11.5px}
-  .spec-run-links{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap}
+  /* Process-bigraph spec (next to Run + inline per saved run) */
+  .spec-sub{margin-top:10px}
   .spec-json{margin:8px 0 0;padding:12px 14px;background:var(--code);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.5;max-height:420px;overflow:auto;white-space:pre;tab-size:2}
   .spec-err{color:var(--err);font-size:12.5px;margin-top:6px}
   .spec-cap{font-size:12px;color:var(--muted);margin:2px 0 0;font-weight:400}
@@ -274,7 +270,11 @@
     <label for="steps" style="margin-top:18px">Steps</label>
     <input type="number" id="steps" value="60" min="1" max="2000" step="1" style="max-width:180px">
     <p class="hint">Coupled steps (MCS). Keep modest for an interactive run.</p>
-    <div style="margin-top:14px"><button class="run" id="run">Run ▸</button></div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="run" id="run">Run ▸</button>
+      <button type="button" class="btn-mini" id="spec-current-btn" onclick="_specCurrent(this)" title="Build the process-bigraph document for the current engine(s) + edited blueprint — the exact spec a run executes, without running it">⬓ Process-bigraph spec</button>
+    </div>
+    <div id="spec-current-out"></div>
 
     <div id="nobackend" style="display:none;margin-top:12px;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--code);font-size:13px">
       📄 <b>Read-only view.</b> This is the published static snapshot — there is no live server to run on.
@@ -283,7 +283,6 @@
     </div>
     <div id="status"></div>
     <div id="saved-runs"></div>
-    <div id="pbg-spec"></div>
   </div>
 </div>
 
@@ -891,7 +890,6 @@ $("#components").addEventListener("click",(e)=>{
 // The initial blueprint load runs at the end of the script (after the actor state
 // is declared) so applyTemplate's actorLift() can prefill the Actors panel.
 renderSavedRuns();
-renderSpecSection();
 
 (async function checkBackend(){
   try{ const r = await fetch(`${API}/analysis-viewers`, {method:"GET"}); if(r.ok) return; }catch(e){}
@@ -1090,7 +1088,7 @@ async function renderSavedRuns(){
   const ENGNAME={cpm:"CPM",vertex:"Vertex",munk:"Center-based",tri:"Tri-coupled",divergence:"Divergence (3×2)"};
   const SUBNAME={tellurium:"ODE (tellurium)",maboss:"Boolean (MaBoSS)",smoldyn:"Particle (Smoldyn)"};
   const MODELNAME={default:"Sego flu-lung",large:"Sego flu-lung (large)",simple:"Minimal sheet",mixed:"Mixed population",infection:"Infection field"};
-  const rows=stud.map(s=>{
+  const rows=stud.map((s,i)=>{
     const rid=String(s.run_id||""); const parts=String(s.label||"").split(/\s+/);
     const eng=parts[1]||"run"; const tpl=parts.slice(2).join(" ");
     const st=String(s.status||s.state||"").toLowerCase();
@@ -1101,6 +1099,7 @@ async function renderSavedRuns(){
     const when=s.started_at?new Date(s.started_at*1000).toLocaleString():"";
     const durStr=_fmtDur(s.started_at, s.completed_at, st);
     const cfg=s.config||{};
+    if(s.spec_id) _specRuns[rid] = {spec_id:s.spec_id, config:cfg};   // reproduce this run's process-bigraph document
     // Describe what ran: mechanics engine, subcellular layer, and the model (template
     // + its parsed shape, so an edited/custom blueprint reads differently).
     let mech = ENGNAME[eng]||eng;
@@ -1128,8 +1127,11 @@ async function renderSavedRuns(){
       + (done&&artHref?`<button type="button" class="btn-mini" data-href="${artHref}" data-name="${esc(gifName)}" title="Download the animation (GIF)" onclick="_downloadGif(this)">⬇ GIF</button>`:"")
       + (done?`<a class="btn-mini" href="${dl}" download title="Download the results data (.db bundle)">⬇ .db</a>`:"")
       + `<a class="btn-mini" href="${SPA}/#simulations" target="_blank" rel="noopener" title="Open this run in the Simulations DB">Sims ↗</a>`
+      + (s.spec_id?`<button type="button" class="btn-mini" data-rid="${escA(rid)}" data-slot="sv${i}" onclick="_specForRun(this)" title="View the exact process-bigraph document this run executed">⬓ Spec</button>`:"")
       + `<button type="button" class="btn-mini danger" data-rid="${esc(rid)}" title="Delete this run from the Simulations DB" onclick="_deleteSavedRun(this)">🗑</button>`
-      + `</span></div>`;
+      + `</span>`
+      + (s.spec_id?`<div id="spec-out-sv${i}" style="flex-basis:100%" data-open="0"></div>`:"")
+      + `</div>`;
   }).join("");
   host.innerHTML=head+`<div class="saved-list">${rows}</div>`;
 }
@@ -1150,12 +1152,14 @@ async function _deleteSavedRun(btn){
 }
 window._deleteSavedRun = _deleteSavedRun;
 
-// ---- Process-bigraph spec section ------------------------------------------
-// The exact composite DOCUMENT each run is built from — process-bigraph JSON
-// (node specs + initial state), viewable + copyable for reproducibility. Built
-// on demand via the plugin's /spec route, which assembles the document WITHOUT
-// running it: for the CURRENT engine+blueprint (what Run would launch), and for
-// EVERY recorded Studio run (reproduced exactly from its stored spec_id + config).
+// ---- Process-bigraph spec ---------------------------------------------------
+// The exact composite DOCUMENT a run is built from — process-bigraph JSON (node
+// specs + initial state), viewable + copyable + downloadable for reproducibility.
+// Built on demand via the plugin's /spec route, which assembles the document
+// WITHOUT running it. Surfaced in two places: a "Process-bigraph spec" button next
+// to Run (the CURRENT engine(s) + edited blueprint — what Run would launch), and a
+// per-row "⬓ Spec" toggle in Saved runs (each recorded run reproduced exactly from
+// its stored spec_id + config).
 const _specText = {};          // slot id -> JSON string, for copy/download
 const _specRuns = {};          // run id -> {spec_id, config}
 let _specSlot = 0;
@@ -1199,44 +1203,11 @@ window._specCurrent = async (btn)=>{
 window._specForRun = async (btn)=>{
   const rec = _specRuns[btn.dataset.rid]; const out = document.getElementById("spec-out-"+btn.dataset.slot);
   if(!out || !rec) return;
-  if(out.dataset.open==="1"){ out.innerHTML=""; out.dataset.open="0"; btn.textContent="View spec"; return; }
+  if(out.dataset.open==="1"){ out.innerHTML=""; out.dataset.open="0"; btn.textContent="⬓ Spec"; return; }
   btn.disabled = true; btn.textContent = "Building…";
   _specRender(out, await _specFetch(rec.spec_id, rec.config||{})); out.dataset.open="1";
-  btn.disabled = false; btn.textContent = "Hide spec";
+  btn.disabled = false; btn.textContent = "⬓ Hide";
 };
-async function renderSpecSection(){
-  const host = $("#pbg-spec"); if(!host) return;
-  let sims=[];
-  try{ const d=await (await fetch(`${API}/simulations`)).json(); sims=d.simulations||[]; }catch(e){}
-  const stud = sims.filter(s=>String(s.label||"").startsWith("blueprint-studio") && s.spec_id)
-                   .sort((a,b)=>(b.started_at||0)-(a.started_at||0));
-  let runRows;
-  if(stud.length){
-    runRows = stud.map((s,i)=>{
-      const rid = String(s.run_id||i); _specRuns[rid] = {spec_id:s.spec_id, config:s.config||{}};
-      const when = s.started_at ? new Date(s.started_at*1000).toLocaleString() : "";
-      const st = String(s.status||s.state||"").toLowerCase();
-      const badge = /complete|done|finish|success/.test(st) ? "✓" : /fail|error|cancel/.test(st) ? "✗" : "·";
-      return `<div class="spec-run-row"><span>${badge} <b>${esc(s.label||rid)}</b></span>`
-        + `<span class="saved-when muted">${esc(when)}</span>`
-        + `<span class="spec-run-links"><button type="button" class="btn-mini" data-rid="${escA(rid)}" data-slot="${i}" onclick="_specForRun(this)">View spec</button></span>`
-        + `<div id="spec-out-${i}" style="flex-basis:100%" data-open="0"></div></div>`;
-    }).join("");
-  } else {
-    runRows = `<p class="hint">No Studio runs recorded yet — each run's exact spec appears here once you Run.</p>`;
-  }
-  host.innerHTML =
-    `<label style="margin-top:24px;display:flex;align-items:baseline;gap:8px"><span>Process-bigraph spec `
-    + `<span class="muted" style="font-weight:400">— the exact composite document, for reproducibility</span></span>`
-    + `<button type="button" class="btn-mini" style="margin-left:auto;font-weight:400" onclick="renderSpecSection()">↻ Refresh</button></label>`
-    + `<div class="spec-sub"><div class="spec-cur-head"><b style="font-weight:600">Current configuration</b>`
-    + `<button type="button" class="btn-mini" onclick="_specCurrent(this)">Generate spec</button>`
-    + `<span class="muted" style="font-size:12px">what Run would launch now — selected engine(s) + the edited blueprint</span></div>`
-    + `<div id="spec-current-out"></div></div>`
-    + `<div class="spec-sub"><b style="font-weight:600">By run</b>`
-    + `<p class="spec-cap">Every recorded Studio run, reproduced from its stored composite + config.</p>`
-    + runRows + `</div>`;
-}
 
 // Download the run's animation. The GIF lives as a data: URI inside the rendered
 // artifact HTML (its own "⬇ GIF" link), so fetch that page and extract it.
@@ -1274,7 +1245,7 @@ async function startRun(eng, steps, overridesBase, tpl){
     const runId = data.run_id || data.simulation_id || data.database_id || data.id || "(started)";
     el.dataset.runid = String(runId);
     _cardBody(el, `⏳ <b>${eng}</b> — running… <span class="muted">(${runId})</span>`);
-    setTimeout(()=>{ renderSavedRuns(); renderSpecSection(); }, 1500);   // the new run shows up in the Saved-runs list + spec section (from the DB)
+    setTimeout(renderSavedRuns, 1500);   // the new run (with its ⬓ Spec) shows up in the Saved-runs list (from the DB)
     return {runId, el, eng, art: job.art};
   }catch(e){ el.className="result err"; _cardBody(el, `<b>${eng}</b>: ${e}`); }
 }
