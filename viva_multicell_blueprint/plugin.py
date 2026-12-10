@@ -145,3 +145,25 @@ class BlueprintStudioPlugin(WorkbenchPlugin):
         reg.api_router(router)
         # The run route starts a simulation — keep it off the in-app AI agent's tool surface.
         reg.ai_excluded(["/run"])
+
+
+SPEC_PROPAGATION_NAME = "spec-propagation"
+
+
+class SpecPropagationPlugin(WorkbenchPlugin):
+    """Contributes the Spec Propagation Map — an Extensions panel that shows how a
+    backend-neutral blueprint's settings reach each mechanics backend (CPM / munk /
+    vertex), which ``mechanics_mapping`` knobs each adapter exposes, and which
+    hardcoded process parameters are candidates to raise up into the spec.
+
+    STATIC-ONLY and capability-free: the panel iframes ``spec_propagation.html``,
+    which fetches the committed ``propagation.json`` from this plugin's own static
+    dir. The map is regenerated from the real adapters by ``scripts/gen_propagation.py``
+    and policed by ``tests/test_spec_propagation.py``, so nothing is computed at
+    request time and this module stays import-light (no engine stack, no routes)."""
+
+    name = SPEC_PROPAGATION_NAME
+
+    def register(self, reg) -> None:
+        reg.static_dir("spec_propagation_static")
+        reg.ui("spec_propagation_static/plugin.json")
