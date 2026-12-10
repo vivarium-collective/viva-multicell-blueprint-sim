@@ -144,6 +144,20 @@
   .ac-nocap{list-style:none;color:var(--muted)}
   .ac-addcap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
   .ac-addlbl{font-weight:600;font-size:12px}
+  /* editable actor properties */
+  .ac-props{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+  .ac-field{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted)}
+  .ac-field:not(.ac-field-sm){flex:1;min-width:140px}
+  .ac-field input{font-weight:400;width:100%}
+  .ac-field-sm input{width:90px}
+  .ac-check{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+  .ac-adh{margin-bottom:10px}
+  .ac-fieldlbl{font-size:12px;font-weight:600;margin-bottom:5px}
+  .ac-adh-rows{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .ac-adh-row{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:7px;padding:3px 3px 3px 8px;background:var(--bg)}
+  .ac-adh-k{font-size:12px}
+  .ac-adh-row input{width:60px}
+  .ac-adh-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .ac-diag{font-size:12px;margin:2px 0}
   .ac-diag.error{color:var(--err)} .ac-diag.warning{color:#b7791f} .ac-diag.info{color:var(--muted)}
 </style>
@@ -1223,9 +1237,26 @@ function renderActors(){
          <button class="xbtn ac-rm" data-i="${i}" data-act="rm" title="Remove this actor">&times;</button>
        </div>`;
     if(open){
+      const adhRows = Object.entries(a.adhesion||{}).map(([k,v])=>
+        `<span class="ac-adh-row"><code class="ac-adh-k">${actorEsc(k)}</code>`
+        + `<input class="ein" type="number" step="1" data-i="${i}" data-act="adhval" data-k="${actorEsc(k)}" value="${actorEsc(v)}">`
+        + `<button class="xbtn" data-i="${i}" data-act="rmadh" data-k="${actorEsc(k)}" title="Remove adhesion">&times;</button></span>`).join("");
       html +=
       `<div class="ac-body">
-         <div class="ac-sub">adhesion: ${actorEsc(adh)}${a.mobile==null?"":" &middot; mobile: "+a.mobile}</div>
+         <div class="ac-props">
+           <label class="ac-field">Name<input class="ein" data-i="${i}" data-act="name" value="${actorEsc(a.type_name)}"></label>
+           <label class="ac-field ac-field-sm">Size<input class="ein" type="number" min="1" step="1" data-i="${i}" data-act="size" value="${actorEsc(a.size)}"></label>
+           <label class="ac-check"><input type="checkbox" data-i="${i}" data-act="mobile"${a.mobile?" checked":""}> mobile</label>
+         </div>
+         <div class="ac-adh">
+           <div class="ac-fieldlbl">Adhesion <span class="muted" style="font-weight:400">— strength to each neighbour (self · medium · another type)</span></div>
+           <div class="ac-adh-rows">${adhRows||'<span class="ac-nocap">none</span>'}</div>
+           <div class="ac-adh-add">
+             <input class="ein" data-i="${i}" data-act="adhpartner" placeholder="partner e.g. self" size="12">
+             <input class="ein" type="number" step="1" data-i="${i}" data-act="adhstrength" placeholder="strength" style="width:80px">
+             <button class="addbtn" style="margin:0" data-i="${i}" data-act="addadh">Add</button>
+           </div>
+         </div>
          <ul class="ac-caps">${caps||'<li class="ac-nocap">no capabilities yet</li>'}</ul>
          <div class="ac-addcap">
            <span class="ac-addlbl">Add capability:</span>
@@ -1266,6 +1297,13 @@ $("#actor-cards").addEventListener("click", async ev=>{
   if(act==="toggle"){ if(actorOpen.has(a._uid)) actorOpen.delete(a._uid); else actorOpen.add(a._uid); renderActors(); }
   else if(act==="rm"){ actorOpen.delete(a._uid); actors.splice(i,1); renderActors(); }
   else if(act==="rmcap"){ a.capabilities.splice(+b.dataset.j,1); renderActors(); }
+  else if(act==="rmadh"){ if(a.adhesion) delete a.adhesion[b.dataset.k]; renderActors(); }
+  else if(act==="addadh"){
+    const card = b.closest(".actor-card");
+    const p = card.querySelector('[data-act="adhpartner"]').value.trim();
+    const s = Number(card.querySelector('[data-act="adhstrength"]').value);
+    if(p && !Number.isNaN(s)){ (a.adhesion = a.adhesion||{})[p] = s; renderActors(); }
+  }
   else if(act==="addcap"){
     const card = b.closest(".actor-card");
     const cap = {verb: card.querySelector('[data-act="verb"]').value};
@@ -1284,13 +1322,23 @@ $("#actor-cards").addEventListener("click", async ev=>{
     }catch(e){ actorMsg("error", e.message); }
   }
 });
+// Edit an actor's identity / properties in place (fires on blur / Enter).
+$("#actor-cards").addEventListener("change", ev=>{
+  const b = ev.target.closest("[data-act]"); if(!b) return;
+  const i = +b.dataset.i, a = actors[i]; if(!a) return;
+  const act = b.dataset.act;
+  if(act==="name"){ const v=b.value.trim(); if(v) a.type_name = v; renderActors(); }
+  else if(act==="size"){ const v=Number(b.value); if(v>0) a.size = v; renderActors(); }
+  else if(act==="mobile"){ a.mobile = b.checked; }
+  else if(act==="adhval"){ const v=Number(b.value); if(!Number.isNaN(v)) (a.adhesion=a.adhesion||{})[b.dataset.k]=v; }
+});
 $("#actor-compile").onclick = async ()=>{
   $("#actor-diags").innerHTML = "";
   let env = {};
   try{ env = (window.jsyaml && $("#bp").value.trim()) ? (window.jsyaml.load($("#bp").value) || {}) : {}; }catch(e){ env = {}; }
   try{
     const r = await fetch(`${PLUGIN_API}/compile`,
-      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({actors, environment:env})});
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({actors: actors.map(({_uid, ...a})=>a), environment:env})});
     if(!r.ok) throw new Error("compile failed: "+r.status+" "+(await r.text()));
     const res = await r.json();
     if(res.yaml){ $("#bp").value = res.yaml; render($("#bp").value); }
