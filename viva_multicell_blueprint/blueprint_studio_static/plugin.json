@@ -6,16 +6,8 @@
       "title": "Blueprint Studio",
       "icon": "flask",
       "group": "Extensions",
-      "mode": "page",
+      "side": "left",
       "entry": "BlueprintStudioPanel"
-    },
-    {
-      "id": "blueprint-studio-tab",
-      "title": "Open in new tab",
-      "icon": "window",
-      "group": "Extensions",
-      "mode": "window",
-      "url": "/plugins/blueprint-studio/blueprint_studio.html"
     }
   ]
 }
