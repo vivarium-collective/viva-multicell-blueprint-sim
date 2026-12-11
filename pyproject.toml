@@ -1,6 +1,6 @@
 [project]
 name = "viva-multicell-blueprint-sim"
-version = "0.2.0"
+version = "0.2.1"
 description = "Backend-neutral multicellular blueprint simulator (CPM / vertex / center-based / particle / subcellular ODE + Boolean), split out of the viva-multicell-blueprint investigation workspace."
 requires-python = ">=3.12"
 readme = "README.md"
