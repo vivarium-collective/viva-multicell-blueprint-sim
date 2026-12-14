@@ -35,3 +35,19 @@ def test_blueprint_json_mirror_from_yaml():
     assert "jsyaml.load(" in html               # mirror derives from the edited YAML
     # parse errors are shown, not thrown
     assert "catch" in html
+
+
+def test_studio_has_five_stage_spine_and_preserves_controls():
+    html = STATIC.read_text()
+    # five labeled stages
+    for marker in ("stage-actors", "stage-assemble", "stage-compile", "stage-run", "stage-results"):
+        assert marker in html, marker
+    # the composite ("spec") viewer now lives in the compile stage and is the ONLY current-engine spec button
+    assert html.count('id="spec-current-btn"') == 1
+    # every engine survives the reorg, including tri + divergence
+    for e in ("eng-cpm", "eng-vertex", "eng-munk", "eng-tri", "eng-divergence"):
+        assert e in html, e
+    # power controls still present: subcellular tiles, raw YAML, saved-run per-run spec
+    assert 'id="subcells"' in html
+    assert 'id="bp"' in html
+    assert "_specForRun" in html

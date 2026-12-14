@@ -41,4 +41,8 @@ from .sego import _SEGO, _load_blueprint
 def blueprint_pipeline(core=None, backend: str = "cpm", blueprint=None,
                        video_out: str = "") -> dict:
     bp = _load_blueprint(blueprint)
+    # Swap point: this blueprint->composite translation is the seam a future
+    # compile-by-rewrite (elaborate-dissolve) implementation would replace; /spec
+    # and the studio's Compile stage surface whatever composite it returns, so no
+    # UI change is needed for that swap.
     return _compile(bp, backend=backend, video_out=(video_out or None))

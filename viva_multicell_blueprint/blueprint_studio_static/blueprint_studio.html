@@ -64,6 +64,10 @@
   .spec-json{margin:8px 0 0;padding:12px 14px;background:var(--code);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.5;max-height:420px;overflow:auto;white-space:pre;tab-size:2}
   .spec-err{color:var(--err);font-size:12.5px;margin-top:6px}
   .spec-cap{font-size:12px;color:var(--muted);margin:2px 0 0;font-weight:400}
+  .stage{margin-top:10px}
+  .stage-h{font-size:15px;font-weight:700;margin:20px 0 6px;display:flex;align-items:center;gap:8px;color:var(--fg)}
+  .stage-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;flex:0 0 auto}
+  .stage-sub{font-weight:400;color:var(--muted);font-size:13px}
   #status{margin-top:4px;font-size:13px;display:none}
   #status.show{display:block}
   code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:12px}
@@ -175,6 +179,8 @@
   </div>
   <p class="sub">A backend-neutral blueprint — its initial conditions and model components, laid out to read and poke at. Pick a mechanics engine and run it; results land in the Simulations DB.</p>
 
+  <section class="stage" id="stage-actors">
+  <h2 class="stage-h"><span class="stage-n">1</span> Actors <span class="stage-sub">— create from templates, edit capabilities</span></h2>
   <div class="card">
     <label for="tpl">Start from</label>
     <select id="tpl">
@@ -202,7 +208,11 @@
     <div id="actor-diags"></div>
   </div>
 
-  <!-- ABOUT (always visible, above the view toggle) -->
+  </section>
+
+  <section class="stage" id="stage-assemble">
+  <h2 class="stage-h"><span class="stage-n">2</span> Assemble simulation <span class="stage-sub">— environment + initial state; Compile &#8595; writes the blueprint</span></h2>
+  <!-- view toggle -->
   <div class="tabs">
     <button class="tab sel" data-v="structured">Structured view</button>
     <button class="tab" data-v="yaml">Raw YAML</button>
@@ -248,7 +258,10 @@
     </div>
   </div>
 
-  <!-- RUN -->
+  </section>
+
+  <section class="stage" id="stage-compile">
+  <h2 class="stage-h"><span class="stage-n">3</span> Compile <span class="stage-sub">— engine + subcellular; build the executable process-bigraph composite</span></h2>
   <div class="card">
     <label>Mechanics engine</label>
     <div class="engines">
@@ -269,23 +282,35 @@
     </div>
     <p class="hint" id="subcell-hint">A per-cell intracellular model runs inside every <span id="subcell-type">epithelial</span> cell on the same blueprint, coupled to a field and feeding back on the cell (growth / division).</p>
 
-    <label for="steps" style="margin-top:18px">Steps</label>
-    <input type="number" id="steps" value="60" min="1" max="2000" step="1" style="max-width:180px">
-    <p class="hint">Coupled steps (MCS). Keep modest for an interactive run.</p>
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <button class="run" id="run">Run ▸</button>
-      <button type="button" class="btn-mini" id="spec-current-btn" onclick="_specCurrent(this)" title="Build the process-bigraph document for the current engine(s) + edited blueprint — the exact spec a run executes, without running it">⬓ Process-bigraph spec</button>
+      <button type="button" class="run" id="spec-current-btn" onclick="_specCurrent(this)" title="Build the process-bigraph composite for the current engine(s) + edited blueprint — the exact document a run executes, without running it">⬓ Compile → executable composite</button>
     </div>
     <div id="spec-current-out"></div>
+  </div>
+  </section>
 
-    <div id="nobackend" style="display:none;margin-top:12px;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--code);font-size:13px">
+  <section class="stage" id="stage-run">
+  <h2 class="stage-h"><span class="stage-n">4</span> Run <span class="stage-sub">— run the compiled composite</span></h2>
+  <div class="card">
+    <label for="steps">Steps</label>
+    <input type="number" id="steps" value="60" min="1" max="2000" step="1" style="max-width:180px">
+    <p class="hint">Coupled steps (MCS). Keep modest for an interactive run.</p>
+    <div style="margin-top:14px"><button class="run" id="run">Run ▸</button></div>
+    <div id="status"></div>
+  </div>
+  </section>
+
+  <section class="stage" id="stage-results">
+  <h2 class="stage-h"><span class="stage-n">5</span> Results <span class="stage-sub">— spatial playback, metrics, saved runs</span></h2>
+  <div class="card">
+    <div id="nobackend" style="display:none;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--code);font-size:13px">
       📄 <b>Read-only view.</b> This is the published static snapshot — there is no live server to run on.
       To run a simulation, open this workspace's <b>live</b> workbench
       (<code>vivarium-workbench serve</code>) → Explore → Blueprint Studio.
     </div>
-    <div id="status"></div>
     <div id="saved-runs"></div>
   </div>
+  </section>
 </div>
 
 <script>
