@@ -548,7 +548,8 @@ class CPMBackend(MechanicsBackend):
                 alive[bid], neighbors[bid] = d["alive"], d["neighbors"]
                 shared[bid], footprints[bid] = d["shared"], d["footprint"]
                 continue
-            footprints[bid] = {"kind": "occupancy", "xy": occ.get(cpm, [])}
+            footprints[bid] = {"kind": "occupancy", "xy": occ.get(cpm, []),
+                               "type": self._cell_meta.get(bid, {}).get("type")}
             com = coms[cpm]
             pos = [float(com[0]), float(com[1])] if nz <= 1 else [float(v) for v in com]
             size = float(volumes[cpm])

@@ -594,7 +594,8 @@ class VertexBackend(MechanicsBackend):
                 alive[bid], neighbors[bid] = d["alive"], d["neighbors"]
                 shared[bid], footprints[bid] = d["shared"], d["footprint"]
                 continue
-            footprints[bid] = {"kind": "polygon", "xy": polys.get(lab, [])}
+            footprints[bid] = {"kind": "polygon", "xy": polys.get(lab, []),
+                               "type": str(fd.loc[lab, "cell_type"])}
             pos = [float(fd.loc[lab, "x"]), float(fd.loc[lab, "y"])]
             size = float(fd.loc[lab, "area"])
             ctype = str(fd.loc[lab, "cell_type"])

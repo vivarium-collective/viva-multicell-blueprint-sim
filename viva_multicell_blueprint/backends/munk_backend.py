@@ -685,7 +685,8 @@ class MunkBackend(MechanicsBackend):
             shared[bid] = by_type
             footprints[bid] = {"kind": "polygon",
                                "xy": _squished_outline(cx, cy, r, sxx, sxy, syy,
-                                                       self._squish, self._squish_max_ratio)}
+                                                       self._squish, self._squish_max_ratio),
+                               "type": self._meta.get(bid, {}).get("type")}
 
         return {
             "positions": positions,
