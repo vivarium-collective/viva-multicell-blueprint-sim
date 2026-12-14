@@ -50,6 +50,18 @@ def test_capability_and_adhesion_help():
     assert "partner:" in html
 
 
+def test_run_artifact_links_use_served_assets_base():
+    html = STATIC.read_text()
+    # overlay/video "View" links must target the served /assets/ path, not a bare
+    # relative name (which resolves under /plugins/blueprint-studio/ -> 404).
+    assert "${SPA}/assets/" in html
+    # no bare-relative artifact hrefs remain
+    assert "href:`${out}.html`" not in html
+    assert "href:`_studio_runs/${out}.html`" not in html
+    assert "artHref=`${esc(String(cfg.overlay_out))}.html`" not in html
+    assert "artHref=`_studio_runs/${esc(String(cfg.video_out))}.html`" not in html
+
+
 def test_studio_has_five_stage_spine_and_preserves_controls():
     html = STATIC.read_text()
     # five labeled stages

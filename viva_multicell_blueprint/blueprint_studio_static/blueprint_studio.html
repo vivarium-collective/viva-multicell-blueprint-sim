@@ -981,24 +981,24 @@ function jobFor(eng, overridesBase){
     const out = `studio_divergence_${Date.now()}`;
     return {composite: DIV_COMPOSITE, emit_paths:["cpm_vs_coupled_drift"],
       overrides:{...overridesBase, overlay_out: out, munk_squish: 0.8},
-      art:{href:`${out}.html`, label:"▶ View divergence (3×2) ↗", dlname:"divergence-compare.html"}};
+      art:{href:`${SPA}/assets/${out}.html`, label:"▶ View divergence (3×2) ↗", dlname:"divergence-compare.html"}};
   }
   if(eng==="tri" && sub==="particle"){
     const out = `studio_pcons_${Date.now()}`;
     return {composite: PCONS_COMPOSITE, emit_paths:["confined_fraction","n_particles"],
       overrides:{...overridesBase, overlay_out: out, seed_per_cell: 40, munk_squish: 0.8},
-      art:{href:`${out}.html`, label:"▶ View particles-in-tissue ↗", dlname:"particle-consensus.html"}};
+      art:{href:`${SPA}/assets/${out}.html`, label:"▶ View particles-in-tissue ↗", dlname:"particle-consensus.html"}};
   }
   if(eng==="tri"){
     const out = `studio_tri_${Date.now()}`;
     return {composite: TRI_COMPOSITE, emit_paths:["consensus_spread"],
       overrides:{...overridesBase, overlay_out: out, munk_squish: 0.8},
-      art:{href:`${out}.html`, label:"▶ View tri-coupled overlay ↗", dlname:"tri-coupled-overlay.html"}};
+      art:{href:`${SPA}/assets/${out}.html`, label:"▶ View tri-coupled overlay ↗", dlname:"tri-coupled-overlay.html"}};
   }
   const out = `studio_${Date.now()}_${eng}`;
   return {composite: COMPOSITE, emit_paths:["cell_counts"],
     overrides:{...overridesBase, backend: eng, video_out: out},
-    art:{href:`_studio_runs/${out}.html`, label:"▶ View video ↗", dlname:`${eng}-playback.html`}};
+    art:{href:`${SPA}/assets/_studio_runs/${out}.html`, label:"▶ View video ↗", dlname:`${eng}-playback.html`}};
 }
 
 async function pollRun(runId, el, eng, art){
@@ -1161,8 +1161,8 @@ async function renderSavedRuns(){
       }
     }catch(e){}
     let artHref="";
-    if(cfg.overlay_out) artHref=`${esc(String(cfg.overlay_out))}.html`;
-    else if(cfg.video_out) artHref=`_studio_runs/${esc(String(cfg.video_out))}.html`;
+    if(cfg.overlay_out) artHref=`${SPA}/assets/${esc(String(cfg.overlay_out))}.html`;
+    else if(cfg.video_out) artHref=`${SPA}/assets/_studio_runs/${esc(String(cfg.video_out))}.html`;
     const dl=`${API}/simulation-run-download?run_id=${encodeURIComponent(rid)}`;
     const gifName = artHref ? artHref.split("/").pop().replace(/\.html$/,"")+".gif" : "render.gif";
     return `<div class="saved-row">`
