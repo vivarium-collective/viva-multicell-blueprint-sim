@@ -9,3 +9,14 @@ def test_studio_page_has_actors_panel_and_compile_wiring():
     assert 'id="actors-panel"' in html
     assert "/compile" in html and "/actors" in html
     assert "render(" in html
+
+
+def test_studio_has_reusable_json_panel_used_by_spec_viewer():
+    html = STATIC.read_text()
+    # one reusable JSON panel
+    assert "function jsonPanel(" in html
+    # the spec viewer renders THROUGH it (no duplicate copy/download logic)
+    assert "jsonPanel(" in html
+    # behavior preserved: JSON stringify + copy + download still present
+    assert "JSON.stringify(" in html
+    assert "Copy" in html and "Download .json" in html

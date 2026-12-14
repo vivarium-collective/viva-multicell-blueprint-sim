@@ -1160,18 +1160,34 @@ window._deleteSavedRun = _deleteSavedRun;
 // to Run (the CURRENT engine(s) + edited blueprint — what Run would launch), and a
 // per-row "⬓ Spec" toggle in Saved runs (each recorded run reproduced exactly from
 // its stored spec_id + config).
-const _specText = {};          // slot id -> JSON string, for copy/download
 const _specRuns = {};          // run id -> {spec_id, config}
-let _specSlot = 0;
+
+// ---- Reusable JSON panel ----------------------------------------------------
+// Renders ANY object as pretty JSON with Copy + Download .json. One home for the
+// studio's read-only JSON views: the process-bigraph spec, the per-actor view,
+// and the assembled-blueprint mirror.
+const _jsonText = {};          // slot id -> JSON string, for copy/download
+let _jsonSlot = 0;
+function jsonPanel(host, obj, opts){
+  opts = opts || {};
+  const txt = JSON.stringify(obj, null, 2);
+  const slot = "j"+(++_jsonSlot); _jsonText[slot] = txt;
+  const fname = (opts.filename || "data.json").replace(/[^A-Za-z0-9._-]/g, "_");
+  const cap = opts.caption ? esc(opts.caption) + " · " : "";
+  host.innerHTML =
+    `<div class="spec-cap">${cap}${txt.length.toLocaleString()} chars`
+    + ` <button type="button" class="btn-mini" onclick="_jsonCopy('${slot}',this)">Copy</button>`
+    + ` <button type="button" class="btn-mini" onclick="_jsonDownload('${slot}','${fname}')">Download .json</button></div>`
+    + `<pre class="spec-json">${esc(txt)}</pre>`;
+}
+window._jsonCopy = async (slot, btn)=>{ try{ await navigator.clipboard.writeText(_jsonText[slot]||""); const p=btn.textContent; btn.textContent="Copied ✓"; setTimeout(()=>btn.textContent=p,1200);}catch(e){ btn.textContent="Copy failed"; } };
+window._jsonDownload = (slot, fname)=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([_jsonText[slot]||""],{type:"application/json"})); a.download=fname||"data.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
+
+// The process-bigraph spec is the /spec document ({composite, document}); render
+// its document through the shared panel, preserving the spec filename + caption.
 function _specRender(host, obj){
   if(obj && obj.error){ host.innerHTML = `<div class="spec-err">✗ ${esc(obj.error)}</div>`; return; }
-  const txt = JSON.stringify(obj.document, null, 2);
-  const slot = "s"+(++_specSlot); _specText[slot] = txt;
-  host.innerHTML =
-    `<div class="spec-cap">${esc(obj.composite||"")} · ${txt.length.toLocaleString()} chars`
-    + ` <button type="button" class="btn-mini" onclick="_specCopy('${slot}',this)">Copy</button>`
-    + ` <button type="button" class="btn-mini" onclick="_specDownload('${slot}')">Download .json</button></div>`
-    + `<pre class="spec-json">${esc(txt)}</pre>`;
+  jsonPanel(host, obj.document, {filename:"process-bigraph-spec.json", caption: obj.composite||""});
 }
 async function _specFetch(composite, overrides){
   try{
@@ -1181,8 +1197,6 @@ async function _specFetch(composite, overrides){
     return r.ok ? d : {error: d.error || r.statusText};
   }catch(e){ return {error:String(e)}; }
 }
-window._specCopy = async (slot, btn)=>{ try{ await navigator.clipboard.writeText(_specText[slot]||""); const p=btn.textContent; btn.textContent="Copied ✓"; setTimeout(()=>btn.textContent=p,1200);}catch(e){ btn.textContent="Copy failed"; } };
-window._specDownload = (slot)=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([_specText[slot]||""],{type:"application/json"})); a.download="process-bigraph-spec.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
 // Current configuration: the document for what Run would launch now (one per selected engine).
 window._specCurrent = async (btn)=>{
   const out = document.getElementById("spec-current-out"); if(!out) return;
