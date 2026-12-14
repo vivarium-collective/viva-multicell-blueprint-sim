@@ -50,6 +50,14 @@ def test_capability_and_adhesion_help():
     assert "partner:" in html
 
 
+def test_run_has_editable_name_with_default():
+    html = STATIC.read_text()
+    assert 'id="run-name"' in html                       # an editable run-name field
+    # the run label keeps the saved-runs filter prefix AND uses the name
+    assert "startsWith(\"blueprint-studio\")" in html     # filter prefix preserved
+    assert "run-name" in html and "blueprint-studio " in html
+
+
 def test_compile_view_shows_initial_cohort_summary_and_caption():
     html = STATIC.read_text()
     # a cohort summary derived from the composite's config.initial_state

@@ -304,6 +304,9 @@
   <section class="stage" id="stage-run">
   <h2 class="stage-h"><span class="stage-n">4</span> Run <span class="stage-sub">— run the compiled composite</span></h2>
   <div class="card">
+    <label for="run-name">Name</label>
+    <input type="text" id="run-name" value="studio-run" maxlength="60" style="max-width:360px" placeholder="name this run">
+    <p class="hint">A label for this run in the Simulations DB &amp; the Results list below.</p>
     <label for="steps">Steps</label>
     <input type="number" id="steps" value="60" min="1" max="2000" step="1" style="max-width:180px">
     <p class="hint">Coupled steps (MCS). Keep modest for an interactive run.</p>
@@ -1328,7 +1331,10 @@ async function startRun(eng, steps, overridesBase, tpl){
     const resp = await fetch(`${PLUGIN_API}/run`, {
       method:"POST", headers:{"content-type":"application/json"},
       body: JSON.stringify({composite: job.composite, steps, overrides: job.overrides,
-                            emit_paths: job.emit_paths, label:`blueprint-studio ${eng} ${tpl}`}),
+                            emit_paths: job.emit_paths,
+                            // keep the "blueprint-studio" prefix (the saved-runs list filters on it),
+                            // then the user's run name (default "studio-run"), then the engine.
+                            label:`blueprint-studio ${((document.getElementById("run-name")||{}).value||"").trim() || tpl} ${eng}`}),
     });
     const data = await resp.json().catch(()=>({}));
     if(!resp.ok){ el.className="result err"; _cardBody(el, `<b>${eng}</b>: ${data.error||resp.statusText}`); return; }
