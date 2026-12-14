@@ -239,9 +239,11 @@
         <div style="display:flex;gap:8px">
           <button class="btn-mini" id="copy">Copy spec</button>
           <button class="btn-mini" id="download">Download .yaml</button>
+          <button class="btn-mini" id="bp-json-btn" title="Mirror the current blueprint as JSON (read-only)">&#10216;JSON&#10217;</button>
         </div>
       </div>
       <textarea id="bp" spellcheck="false" style="margin-top:8px"></textarea>
+      <div id="blueprint-json" style="display:none;margin-top:8px"></div>
       <p class="hint">Edit freely — the Structured view updates as you type. Backend/run parameters (<code>tension_scale</code>, <code>rules_seed</code>) are not part of the canonical blueprint — set the engine below.</p>
     </div>
   </div>
@@ -921,6 +923,16 @@ $("#download").addEventListener("click", () => {
   a.href = URL.createObjectURL(blob);
   a.download = ($("#tpl").value||"blueprint") + ".yaml";
   a.click(); URL.revokeObjectURL(a.href);
+});
+// Read-only JSON mirror of the current blueprint (parsed from the edited YAML).
+$("#bp-json-btn").addEventListener("click", () => {
+  const host = document.getElementById("blueprint-json");
+  if(host.dataset.open==="1"){ host.style.display="none"; host.innerHTML=""; host.dataset.open="0"; return; }
+  try{
+    const obj = (window.jsyaml ? window.jsyaml.load($("#bp").value || "") : null) || {};
+    jsonPanel(host, obj, {filename:"blueprint.json"});
+  }catch(e){ host.innerHTML = `<div class="spec-err">YAML parse error: ${esc(e.message)}</div>`; }
+  host.style.display="block"; host.dataset.open="1";
 });
 
 // Per-engine job: stand-alone modules run blueprint_pipeline (backend override +

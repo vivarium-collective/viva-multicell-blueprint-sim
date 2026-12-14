@@ -27,3 +27,11 @@ def test_actor_card_has_json_view():
     # a per-actor JSON affordance wired through the reusable panel
     assert 'data-act="json"' in html            # the card action
     assert "actor-json" in html                  # the JSON host marker on a card
+
+
+def test_blueprint_json_mirror_from_yaml():
+    html = STATIC.read_text()
+    assert "blueprint-json" in html             # the mirror host/button marker
+    assert "jsyaml.load(" in html               # mirror derives from the edited YAML
+    # parse errors are shown, not thrown
+    assert "catch" in html
