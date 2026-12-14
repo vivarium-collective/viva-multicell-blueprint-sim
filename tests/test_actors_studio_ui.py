@@ -37,6 +37,19 @@ def test_blueprint_json_mirror_from_yaml():
     assert "catch" in html
 
 
+def test_capability_and_adhesion_help():
+    html = STATIC.read_text()
+    # a single schema object describes every verb's meaning + params
+    assert "CAP_SCHEMA" in html
+    for v in ("chemotaxis", "secretes", "consumes", "kills", "becomes", "recruited"):
+        assert v in html, v
+    assert "cap-hint" in html               # live param hint under "Add capability"
+    assert 'data-act="caphelp"' in html     # click a capability verb to see what it means
+    assert "cap-ref" in html                # a capabilities reference
+    # adhesion "partner" is explained inline
+    assert "partner:" in html
+
+
 def test_studio_has_five_stage_spine_and_preserves_controls():
     html = STATIC.read_text()
     # five labeled stages
