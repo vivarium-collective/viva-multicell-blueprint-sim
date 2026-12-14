@@ -230,11 +230,11 @@ code change beyond the comment.
 
 ## Open questions
 
-1. **Stage 5 results JSON.** Saved runs already expose per-run composite JSON (`⬓ Spec`). Do
-   you also want a run **results** summary JSON (status/label/paths from the Simulations DB,
-   and/or final metrics)? Out of scope as written (the per-run spec + existing result links
-   are the honest surface); a fuller results JSON is a separable follow-on — flag if you want
-   it in this phase.
-2. **Spec viewer: relocate vs. also-keep.** Default is to relocate the "⬓ Process-bigraph
-   spec" button into stage 3. If you'd rather keep it next to Run *and* add the stage-3 view,
-   say so (minor).
+None outstanding — both resolved with the requester:
+
+1. **Stage 5 results JSON — NO (this phase).** The per-run composite JSON (`⬓ Spec`) plus the
+   existing result links (spatial video, GIF, `.db`, Simulations DB) are the honest surface;
+   a fuller run-results summary JSON is deferred as a separable follow-on.
+2. **Spec viewer — RELOCATE into stage 3.** The "⬓ Process-bigraph spec" button + viewer moves
+   into the Compile stage (relabeled), with no duplicate next to Run. The per-run `⬓ Spec` in
+   stage 5 stays.
