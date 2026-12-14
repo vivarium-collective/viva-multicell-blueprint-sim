@@ -20,3 +20,10 @@ def test_studio_has_reusable_json_panel_used_by_spec_viewer():
     # behavior preserved: JSON stringify + copy + download still present
     assert "JSON.stringify(" in html
     assert "Copy" in html and "Download .json" in html
+
+
+def test_actor_card_has_json_view():
+    html = STATIC.read_text()
+    # a per-actor JSON affordance wired through the reusable panel
+    assert 'data-act="json"' in html            # the card action
+    assert "actor-json" in html                  # the JSON host marker on a card

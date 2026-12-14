@@ -1399,7 +1399,9 @@ function renderActors(){
            <input class="ein" data-i="${i}" data-act="params" placeholder="params e.g. field=ifn rate=0.1" size="24">
            <button class="addbtn" style="margin:0" data-i="${i}" data-act="addcap">Add</button>
            <button class="addbtn" style="margin:0" data-i="${i}" data-act="save" title="Save this actor to the library">&#9733; Save</button>
+           <button class="addbtn" style="margin:0" data-i="${i}" data-act="json" title="View this actor as JSON">&#10216;JSON&#10217;</button>
          </div>
+         <div class="actor-json" style="display:none;margin-top:8px"></div>
        </div>`;
     }
     card.innerHTML = html;
@@ -1444,6 +1446,15 @@ $("#actor-cards").addEventListener("click", async ev=>{
   if(act==="toggle"){ if(actorOpen.has(a._uid)) actorOpen.delete(a._uid); else actorOpen.add(a._uid); renderActors(); }
   else if(act==="rm"){ const gone=a.type_name; actorOpen.delete(a._uid); actors.splice(i,1); removeActorRefs(gone); renderActors(); }
   else if(act==="rmcap"){ a.capabilities.splice(+b.dataset.j,1); renderActors(); }
+  else if(act==="json"){
+    const host = b.closest(".actor-card").querySelector(".actor-json");
+    if(host.dataset.open==="1"){ host.style.display="none"; host.innerHTML=""; host.dataset.open="0"; }
+    else {
+      const {_uid, ...clean} = a;   // the same shape posted to /compile + save
+      jsonPanel(host, clean, {filename: (a.actor||a.type_name||"actor")+".actor.json"});
+      host.style.display="block"; host.dataset.open="1";
+    }
+  }
   else if(act==="rmadh"){ if(a.adhesion) delete a.adhesion[b.dataset.k]; renderActors(); }
   else if(act==="addadh"){
     const card = b.closest(".actor-card");
