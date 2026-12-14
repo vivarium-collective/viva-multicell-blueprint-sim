@@ -130,5 +130,43 @@ class MechanicsBackend(Process):
     def outputs(self):
         return dict(OUTPUT_PORTS)
 
+    def initial_state(self):
+        """Seed the backend's output stores from ``config.initial_state`` so a
+        constructed Composite shows the placed cohort before any step runs.
+
+        process-bigraph calls each edge's ``initial_state()`` at construction and
+        merges it into the stores the document left at type defaults (#200). We seed
+        only the **geometry** derivable directly from the cell list — ``positions``
+        (centroids) and ``sizes`` — keyed by ``str(cell id)`` to match the output maps.
+
+        We deliberately do NOT seed ``types``/``alive`` here: ``RulesProcess`` keys its
+        cohort off ``types`` (``cids = [c for c in types if alive[c]]``), so seeding
+        them would make rules fire at ``global_time=0`` before ``FieldProcess`` has
+        produced ``field_grid`` — a field-referencing rate_expr then raises
+        ``unknown field``. Positions/sizes alone leave every downstream process inert at
+        t=0 (exactly as before), so runs are unaffected; they surface where the cohort
+        was placed. Types/footprints/full materialization need the field layer seeded
+        too (a larger, separate change). These ports are ``overwrite[...]``, so the
+        first ``update()`` atomically replaces the seed.
+        """
+        cells = self.config.get("initial_state", []) or []
+        positions, sizes = {}, {}
+        for cell in cells:
+            if not isinstance(cell, dict):
+                continue
+            cid = str(cell.get("id"))
+            if cid in ("", "None"):
+                continue
+            if cell.get("centroid") is not None:
+                positions[cid] = [float(x) for x in cell["centroid"]]
+            if cell.get("size") is not None:
+                sizes[cid] = float(cell["size"])
+        out = {}
+        if positions:
+            out["positions"] = positions
+        if sizes:
+            out["sizes"] = sizes
+        return out
+
     def update(self, inputs, interval):
         raise NotImplementedError("MechanicsBackend subclasses must implement update()")

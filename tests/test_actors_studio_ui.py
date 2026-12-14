@@ -50,6 +50,15 @@ def test_capability_and_adhesion_help():
     assert "partner:" in html
 
 
+def test_compile_view_shows_initial_cohort_summary_and_caption():
+    html = STATIC.read_text()
+    # a cohort summary derived from the composite's config.initial_state
+    assert "_cohortSummary" in html
+    assert "cells placed" in html
+    # a caption explaining where the initial state lives / how stores fill
+    assert "config.initial_state" in html
+
+
 def test_run_artifact_links_use_served_assets_base():
     html = STATIC.read_text()
     # overlay/video "View" links must target the served /assets/ path, not a bare

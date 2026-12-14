@@ -64,6 +64,9 @@
   .spec-json{margin:8px 0 0;padding:12px 14px;background:var(--code);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.5;max-height:420px;overflow:auto;white-space:pre;tab-size:2}
   .spec-err{color:var(--err);font-size:12.5px;margin-top:6px}
   .spec-cap{font-size:12px;color:var(--muted);margin:2px 0 0;font-weight:400}
+  .cohort-sum{font-size:13px;font-weight:600;color:var(--fg);margin:2px 0 6px}
+  .spec-note{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 8px;padding:7px 10px;border-left:3px solid var(--accent);background:var(--code);border-radius:0 6px 6px 0}
+  .spec-note code{background:transparent;padding:0;font-weight:600}
   .stage{margin-top:10px}
   .stage-h{font-size:15px;font-weight:700;margin:20px 0 6px;display:flex;align-items:center;gap:8px;color:var(--fg)}
   .stage-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;flex:0 0 auto}
@@ -1229,11 +1232,38 @@ function jsonPanel(host, obj, opts){
 window._jsonCopy = async (slot, btn)=>{ try{ await navigator.clipboard.writeText(_jsonText[slot]||""); const p=btn.textContent; btn.textContent="Copied ✓"; setTimeout(()=>btn.textContent=p,1200);}catch(e){ btn.textContent="Copy failed"; } };
 window._jsonDownload = (slot, fname)=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([_jsonText[slot]||""],{type:"application/json"})); a.download=fname||"data.json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
 
-// The process-bigraph spec is the /spec document ({composite, document}); render
-// its document through the shared panel, preserving the spec filename + caption.
+// Summarize the initial cohort from the composite's config.initial_state (the real
+// placement lives there — one copy per backend, so de-dup by cell id). Returns e.g.
+// "✓ 48 cells placed — H×44 · I×4", or "" if the document carries no placement.
+function _cohortSummary(doc){
+  const byId = {};
+  (function walk(o){
+    if(Array.isArray(o)) return o.forEach(walk);
+    if(o && typeof o === "object"){
+      for(const k in o){
+        if(k === "initial_state" && Array.isArray(o[k])){
+          o[k].forEach(c => { if(c && typeof c === "object" && "id" in c && "type" in c) byId[c.id] = c.type; });
+        } else walk(o[k]);
+      }
+    }
+  })(doc && doc.state ? doc.state : doc);
+  const ids = Object.keys(byId);
+  if(!ids.length) return "";
+  const byType = {};
+  ids.forEach(i => { byType[byId[i]] = (byType[byId[i]] || 0) + 1; });
+  const parts = Object.entries(byType).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`${esc(t)}&times;${n}`).join(" &middot; ");
+  return `<div class="cohort-sum">&#10003; ${ids.length} cells placed &mdash; ${parts}</div>`;
+}
+
+// The process-bigraph spec is the /spec document ({composite, document}); show the
+// initial-cohort summary + a caption (so the empty-looking top-level stores read
+// right), then render the document through the shared panel.
 function _specRender(host, obj){
-  if(obj && obj.error){ host.innerHTML = `<div class="spec-err">✗ ${esc(obj.error)}</div>`; return; }
-  jsonPanel(host, obj.document, {filename:"process-bigraph-spec.json", caption: obj.composite||""});
+  if(obj && obj.error){ host.innerHTML = `<div class="spec-err">&#10007; ${esc(obj.error)}</div>`; return; }
+  host.innerHTML = _cohortSummary(obj.document)
+    + `<div class="spec-note">The top-level stores are the simulation's <b>live state</b> — <code>positions</code>/<code>sizes</code> are seeded from the initial cohort at construction; <code>types</code>/counts fill when the run starts. The full initial placement is under each backend's <code>config.initial_state</code>.</div>`
+    + `<div class="spec-json-host"></div>`;
+  jsonPanel(host.querySelector(".spec-json-host"), obj.document, {filename:"process-bigraph-spec.json", caption: obj.composite||""});
 }
 async function _specFetch(composite, overrides){
   try{
