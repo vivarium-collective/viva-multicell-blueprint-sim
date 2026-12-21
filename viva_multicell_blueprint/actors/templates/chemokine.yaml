@@ -1,0 +1,11 @@
+actor: chemokine
+kind: field
+type_name: chemokine
+label: Chemokine
+capabilities:
+- verb: diffuses
+  D: 15.60770650326941
+  dt: 0.0125
+  substeps: 80
+- verb: decays
+  rate: 0.006243082601307764

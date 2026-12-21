@@ -1,0 +1,11 @@
+actor: il10
+kind: field
+type_name: il10
+label: IL-10
+capabilities:
+- verb: diffuses
+  D: 4.900981940788802
+  dt: 0.04
+  substeps: 25
+- verb: decays
+  rate: 0.001960392776315521

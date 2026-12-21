@@ -1,0 +1,11 @@
+actor: ifn
+kind: field
+type_name: ifn
+label: Interferon
+capabilities:
+- verb: diffuses
+  D: 7.793793725154791
+  dt: 0.025
+  substeps: 40
+- verb: decays
+  rate: 0.07793793725154792
