@@ -151,6 +151,7 @@
   .ac-group{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
   .ac-group-n{font-weight:500;opacity:.7}
   .ac-kindtag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fieldc);border:1px solid var(--fieldc);border-radius:10px;padding:0 6px}
+  .ac-authors{font-size:10px;font-weight:600;color:#92400e;background:#fef3c7;border-radius:10px;padding:0 6px;margin-left:4px}
   .actor-card{border:1px solid var(--line);border-radius:8px;margin-top:6px;background:var(--bg)}
   .actor-card .ac-head{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;user-select:none}
   .actor-card .ac-head:hover{background:var(--card)}
@@ -1467,15 +1468,28 @@ function groupHeader(label, count){
   return `<div class="ac-group"><span class="ac-group-h">${label}</span><span class="ac-group-n">${count}</span></div>`;
 }
 // A field-actor card: PDE params (diffuses/decays), no size/adhesion/cell-verbs.
-function fieldCardHtml(a, i, open){
+// Field names defined in the current (parsed) blueprint YAML — for the "authors" badge.
+function bpFieldNames(){
+  try{ const bp = window.jsyaml ? window.jsyaml.load($("#bp").value) : null;
+    return new Set(((bp&&bp.fields)||[]).map(f=>f&&f.name).filter(Boolean)); }
+  catch(e){ return new Set(); }
+}
+function fieldCardHtml(a, i, open, envFields){
   const D=capParam(a,"diffuses","D"), dt=capParam(a,"diffuses","dt"),
         sub=capParam(a,"diffuses","substeps"), rate=capParam(a,"decays","rate");
   const summary = `D ${actorEsc(D)} &middot; decay ${actorEsc(rate)}`;
+  const authorsBadge = (envFields && envFields.has(a.type_name))
+    ? `<span class="ac-authors" title="This field-actor authors the blueprint field of the same name at Compile (overrides it).">authors ${actorEsc(a.type_name)}</span>` : "";
+  const coupled = actors.filter(x=>x.kind!=="field").flatMap(x=>(x.capabilities||[])
+    .filter(c=>["secretes","consumes","chemotaxis"].includes(c.verb) && c.field===a.type_name)
+    .map(c=>`${actorEsc(x.type_name)} (${actorEsc(c.verb)})`));
+  const coupledLine = coupled.length ? `coupled by: ${coupled.join(", ")}`
+                                     : "coupled by: — (no cell secretes/senses it yet)";
   let html =
     `<div class="ac-head" data-i="${i}" data-act="toggle">
        <span class="ac-chev">${open?"▾":"▸"}</span>
        <strong class="ac-name">${actorEsc(a.type_name)}</strong>
-       <span class="ac-kindtag">field</span>
+       <span class="ac-kindtag">field</span>${authorsBadge}
        <span class="ac-summary">${summary}</span>
        <button class="xbtn ac-rm" data-i="${i}" data-act="rm" title="Remove this field">&times;</button>
      </div>`;
@@ -1495,6 +1509,7 @@ function fieldCardHtml(a, i, open){
        <div class="ac-props">
          <label class="ac-field ac-field-sm">rate<input class="ein" type="number" step="any" data-i="${i}" data-act="fparam" data-verb="decays" data-key="rate" value="${actorEsc(rate)}"></label>
        </div>
+       <div class="ac-coupled" style="font-size:12px;color:var(--muted);margin-top:6px">${coupledLine}</div>
        <div class="ac-help" style="font-size:12px;color:var(--muted)">Stability: <code>substeps &times; dt = 1</code> and <code>4 &times; D &times; dt &lt; 1</code>. Coupling (which cells secrete/sense this field) is set on the <b>cell</b> cards.</div>
        <div class="actor-json" style="display:none;margin-top:8px"></div>
      </div>`;
@@ -1567,10 +1582,11 @@ function renderActors(){
     return;
   }
   const cells = [], fields = [];
+  const envFields = bpFieldNames();
   actors.forEach((a,i)=>{
     actorUid(a);
     const open = actorOpen.has(a._uid);
-    if(a.kind==="field") fields.push(fieldCardHtml(a,i,open));
+    if(a.kind==="field") fields.push(fieldCardHtml(a,i,open,envFields));
     else cells.push(cellCardHtml(a,i,open));
   });
   let out = "";

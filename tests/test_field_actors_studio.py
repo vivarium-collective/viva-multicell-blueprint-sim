@@ -50,3 +50,10 @@ def test_field_rename_cascade_present():
 
 def test_field_delete_warns_on_dangling_reference():
     assert "still referenced by" in HTML    # field delete warns, does not silently dangle
+
+
+# --- Task 5: authors badge + coupled-by line ---
+
+def test_field_card_shows_authors_badge_and_coupled_by():
+    assert "authors" in HTML        # the Compile-override badge
+    assert "coupled by" in HTML     # derived coupling summary
