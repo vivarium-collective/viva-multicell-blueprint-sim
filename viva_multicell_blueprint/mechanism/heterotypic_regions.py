@@ -21,6 +21,7 @@ from process_bigraph import Process
 from ..blueprint.model import Blueprint
 from ..compile import compile as _compile
 from ..core import build_core
+from .._workspace import assets_path, safe_asset_name
 
 
 def _emit(inst):
@@ -59,7 +60,7 @@ class HeterotypicRegionsProcess(Process):
         self._mes_inst = self._compile_region(c, Composite, mes, "mesenchyme", "munk")
         self._frames = []
         self._imgs, self._gif = [], []
-        self._out = Path("workspace/reports/assets") / (str(self.config.get("overlay_out", "heterotypic_regions")) + ".html")
+        self._out = assets_path(None, safe_asset_name(self.config.get("overlay_out", "heterotypic_regions"), "heterotypic_regions") + ".html")
 
     def _compile_region(self, core, Composite, cells, typename, backend):
         tmp = tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="", encoding="utf-8")

@@ -26,6 +26,7 @@ from process_bigraph import Process, Step
 
 from ..model_format.adapters.coupled import CoupledCell
 from ..model_format.registry import ModelSpec
+from .._workspace import assets_path
 
 # metabolism (A+B->C) whose metabolite C pins a MaBoSS fate input (mode A). kf starts at 0 and
 # is overwritten each step from the cell's CPM area, so tissue area drives the metabolic rate.
@@ -120,8 +121,7 @@ class FateRenderStep(Step):
         bp = _resolve_blueprint(self.config.get("blueprint"))
         ext = (dict(bp.domain).get("extent_um") or [50.0, 50.0])
         self.W, self.H = float(ext[0]), float(ext[1])
-        self._out = Path(str(self.config.get("out_path")
-                             or (Path("workspace/reports/assets") / "fateful_consensus.html")))
+        self._out = assets_path(self.config.get("out_path"), "fateful_consensus.html")
         self._frames: list[dict] = []
         self._imgs: list[str] = []
         self._gif: list = []

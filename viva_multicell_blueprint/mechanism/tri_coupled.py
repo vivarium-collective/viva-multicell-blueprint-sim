@@ -27,11 +27,11 @@ def _resolve_blueprint(src):
     if isinstance(src, dict):
         return Blueprint.from_dict(src)
     import yaml
-    from pathlib import Path
+    from .._workspace import blueprint_file
     text = str(src)
-    p = Path(text)
-    if len(text) < 512 and p.exists():          # a path (guard against huge inline text)
-        return Blueprint.load(p)
+    path = blueprint_file(text)
+    if path is not None:
+        return Blueprint.load(path)
     doc = yaml.safe_load(text)                   # inline YAML
     if not isinstance(doc, dict):
         raise ValueError("blueprint must be a path, inline YAML mapping, or dict")

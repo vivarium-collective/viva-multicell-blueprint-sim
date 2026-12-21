@@ -130,9 +130,10 @@ class SceneModelProcess(Process):
     each adapter (particle cells get their polygon), and routes any crossed molecules
     into the field via the membrane contract.
 
-    Config carries live Python objects (scene/registry/field) opaquely via the
-    ``quote`` schema — the document is built by :func:`compile_scene`, never
-    round-tripped through JSON.
+    Config carries the scene, registry and field as plain data (``Scene.to_dict``,
+    ``Registry.to_dict``, ``FieldExtracellular.to_config``), so a compiled document is
+    JSON and can be submitted to a remote service. Live ``Scene``/``Registry``/
+    ``FieldExtracellular`` objects are still accepted.
     """
 
     config_schema = {
@@ -149,8 +150,10 @@ class SceneModelProcess(Process):
 
     def __init__(self, config=None, core=None):
         super().__init__(config, core)
-        scene: Scene = self.config["scene"]
-        registry: Registry = self.config["registry"]
+        scene = self.config["scene"]
+        scene = scene if isinstance(scene, Scene) else Scene.from_dict(scene)
+        registry = self.config["registry"]
+        registry = registry if isinstance(registry, Registry) else Registry.from_dict(registry)
         overrides = self.config.get("intracellular_overrides") or {}
         self._scene = scene
         self._bound = bind(scene, registry)  # raises UnboundCellType for an unknown type
@@ -166,7 +169,9 @@ class SceneModelProcess(Process):
         self._static_pos: dict[str, list[float]] = {}
         self._build_mechanics(scene)
 
-        self._field: FieldExtracellular | None = self.config.get("extracellular")
+        self._field: FieldExtracellular | dict | None = self.config.get("extracellular")
+        if isinstance(self._field, dict):
+            self._field = FieldExtracellular.from_config(self._field)
         if self._field is None:
             self._field = _build_default_field(scene, self._bound)
 
@@ -372,10 +377,10 @@ def compile_scene(
             "_type": "process",
             "address": "local:viva_multicell_blueprint.model_format.compile.SceneModelProcess",
             "config": {
-                "scene": scene,
-                "registry": registry,
+                "scene": scene.to_dict(),
+                "registry": registry.to_dict(),
                 "mechanics": mechanics,
-                "extracellular": field,
+                "extracellular": field.to_config(),
                 "intracellular_overrides": dict(intracellular_overrides or {}),
                 "probe": list(probe or []),
             },
