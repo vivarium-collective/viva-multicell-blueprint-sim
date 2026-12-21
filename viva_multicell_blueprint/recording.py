@@ -15,6 +15,7 @@ normal compile has no recorder and no file side effects.
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 from process_bigraph import Step
@@ -38,6 +39,14 @@ class SpatialVideoStep(Step):
         "backend": {"_type": "string", "_default": "cpm"},
         "underlay": {"_type": "string", "_default": ""},
         "max_frames": {"_type": "integer", "_default": 28},
+        # The per-step HTML (re-render + serialize + write) exists only so the Studio
+        # can show a run live. Doing it on *every* step is O(steps) full renders of a
+        # ~400 KB file — the dominant cost of a headless run. Throttle it: re-render at
+        # most once per this many seconds, and a final complete render fires from
+        # ``finalize()`` at the end of the run regardless — so the on-disk playback is
+        # always complete and the mid-run writes exist only to feed a live viewer. 0
+        # restores the render-every-step behaviour.
+        "render_min_interval_s": {"_type": "float", "_default": 2.0},
     }
 
     def initialize(self, config):
@@ -48,6 +57,8 @@ class SpatialVideoStep(Step):
         self._backend = config.get("backend", "cpm")
         self._underlay = config.get("underlay") or ""
         self._max_frames = int(config.get("max_frames", 28))
+        self._render_min_interval = float(config.get("render_min_interval_s", 2.0))
+        self._last_render = 0.0
         self._frames: list = []
 
     def inputs(self):
@@ -76,6 +87,26 @@ class SpatialVideoStep(Step):
         if fld is not None:
             frame["field"] = fld
         self._frames.append(frame)
+        # Throttle the expensive render+serialize+write (see render_min_interval_s). The
+        # frames list is already complete above, so throttling never loses geometry; it
+        # only delays when the on-disk HTML catches up. Always render the first frame so a
+        # live viewer sees the run start immediately.
+        now = time.time()
+        if self._render_min_interval > 0 and len(self._frames) > 1 \
+                and now - self._last_render < self._render_min_interval:
+            return {"n_frames": float(len(self._frames))}
+        self._last_render = now
+        self._render()
+        return {"n_frames": float(len(self._frames))}
+
+    def finalize(self, path=None):
+        """Called once by ``Composite.finalize()`` at the end of a run: render the
+        full, complete playback regardless of mid-run throttling. Returns nothing
+        (no handle), so the composite's finalize aggregation skips it."""
+        self._render()
+        return None
+
+    def _render(self) -> None:
         try:
             fig = single_playback(self._frames, self._grid, backend=self._backend,
                                   max_frames=self._max_frames,
@@ -85,4 +116,3 @@ class SpatialVideoStep(Step):
             os.replace(tmp, self._out)   # atomic: never serve a half-written file
         except Exception:  # noqa: BLE001 — a render hiccup must not fail the simulation
             pass
-        return {"n_frames": float(len(self._frames))}
