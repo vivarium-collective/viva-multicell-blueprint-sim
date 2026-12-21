@@ -31,7 +31,8 @@ def _read_actors(directory: Path) -> dict[str, dict]:
 
 def _summary(d: dict, source: str) -> dict:
     return {"actor": d["actor"], "label": d.get("label", ""),
-            "type_name": d.get("type_name", ""), "source": source}
+            "type_name": d.get("type_name", ""), "kind": d.get("kind", "cell"),
+            "source": source}
 
 
 def list_actors() -> dict:
