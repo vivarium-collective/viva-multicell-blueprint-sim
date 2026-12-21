@@ -30,6 +30,39 @@ _FIELD_VERBS = {
     "consumes": ("uptake", "rate"),
 }
 _FIELD_LISTS = tuple(k for k, _ in _FIELD_VERBS.values())
+# Verbs a field-actor (kind="field") carries — its intrinsic PDE params.
+_FIELD_ACTOR_VERBS = {"diffuses", "decays"}
+
+
+def _field_actor(actor: "Actor", fields: dict, diags: list) -> None:
+    """Author (or override) the blueprint ``fields:`` entry for a field-actor from its
+    ``diffuses{D,dt,substeps}`` / ``decays{rate}`` capabilities. Preserves any existing
+    per-type secretion/uptake/chemotaxis lists on an env field of the same name."""
+    caps = {c.get("verb"): c for c in actor.capabilities}
+    name = actor.type_name
+    diff = caps.get("diffuses", {})
+    entry = fields.get(name) or {}
+    entry["name"] = name
+    if "D" in diff:
+        entry["D"] = diff["D"]
+    entry["decay"] = caps.get("decays", {}).get("rate", 0.0)
+    entry["dynamics"] = {"dt": diff.get("dt", 1.0), "substeps": int(diff.get("substeps", 1))}
+    fields[name] = entry
+
+
+def _field_stability_diags(field: dict, diags: list) -> None:
+    """Compile-time echo of ``mechanism/fields.py::_check_stability`` (ndim=2) — emits a
+    diagnostic instead of raising, so an unstable authored field is caught before a run."""
+    name = field.get("name", "?")
+    d = float(field.get("D", field.get("d", 0.0)))
+    dyn = field.get("dynamics") or {}
+    dt, substeps = float(dyn.get("dt", 1.0)), int(dyn.get("substeps", 1))
+    if substeps * dt != 1.0:
+        _diag(diags, "error", f"fields/{name}",
+              f"field {name!r} substeps*dt must equal one MCS (got {substeps}*{dt}={substeps*dt})")
+    if d * dt * 2 * 2 > 1.0:  # 2*ndim*D*dt <= 1 for ndim=2 forward-Euler stability
+        _diag(diags, "error", f"fields/{name}",
+              f"field {name!r} diffusion dt is unstable (D={d}, dt={dt}; needs 4*D*dt <= 1)")
 
 
 @dataclass
@@ -179,8 +212,12 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
     bp = copy.deepcopy(normalize_to_flat(environment or {}))
     diags: list[dict] = []
 
+    # Fields are first-class actors (kind="field"); cells are everything else.
+    cells = [a for a in actors if a.kind != "field"]
+    field_actors = [a for a in actors if a.kind == "field"]
+
     type_names: list[str] = []
-    for a in actors:
+    for a in cells:
         if a.type_name in type_names:
             _diag(diags, "error", f"actors/{a.actor}", f"duplicate type_name {a.type_name!r}")
         else:
@@ -191,8 +228,19 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         for k in _FIELD_LISTS:
             f.pop(k, None)
 
+    # Author/override field PDE params from field-actors (env fields with no field-actor
+    # are preserved). Duplicate field-actors for one name are an error, last-wins.
+    authored_fields: set[str] = set()
+    for a in field_actors:
+        if a.type_name in authored_fields:
+            _diag(diags, "error", f"actors/{a.actor}",
+                  f"duplicate field type_name {a.type_name!r}")
+            continue
+        authored_fields.add(a.type_name)
+        _field_actor(a, fields, diags)
+
     cell_types, rules = [], []
-    for a in actors:
+    for a in cells:
         ct = {"name": a.type_name, "target_size": a.size}
         if a.mobile is not None:
             ct["mobile"] = a.mobile
@@ -209,7 +257,7 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
                 _diag(diags, "error", f"actors/{a.actor}/capabilities/{i}", f"unknown verb {verb!r}")
 
     bp["cell_types"] = cell_types
-    bp["adhesion"] = _adhesion_rows(actors, type_names, diags)
+    bp["adhesion"] = _adhesion_rows(cells, type_names, diags)
     # Preserve rules the actor model doesn't own (resistance/allee/recovery/…);
     # regenerate only the kill/transition rules that actor capabilities author.
     preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in ("kill", "transition")]
@@ -233,7 +281,7 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         del bp["adhesion"]
     if not bp["rules"]:
         del bp["rules"]
-    if "fields" in bp:
+    if fields:
         bp["fields"] = list(fields.values())
 
     # Reconcile recruitment with the roster: an ``<lineage>_inflow`` whose target
