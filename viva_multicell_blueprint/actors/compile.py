@@ -60,9 +60,9 @@ def _field_stability_diags(field: dict, diags: list) -> None:
     if substeps * dt != 1.0:
         _diag(diags, "error", f"fields/{name}",
               f"field {name!r} substeps*dt must equal one MCS (got {substeps}*{dt}={substeps*dt})")
-    if d * dt * 2 * 2 > 1.0:  # 2*ndim*D*dt <= 1 for ndim=2 forward-Euler stability
+    if not (dt * d * 2 * 2 < 1.0):  # mirrors _check_stability: dt*D*2*ndim < 1 (ndim=2)
         _diag(diags, "error", f"fields/{name}",
-              f"field {name!r} diffusion dt is unstable (D={d}, dt={dt}; needs 4*D*dt <= 1)")
+              f"field {name!r} diffusion dt is unstable (D={d}, dt={dt}; needs 4*D*dt < 1)")
 
 
 @dataclass
@@ -314,6 +314,12 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
             _prune_type_from_initial_state(init, t)
             _diag(diags, "warning", "initial_state",
                   f"initial_state placed type {t!r} which no actor defines; dropped it")
+
+    # Stability is checked only for fields a field-actor AUTHORED; env-preserved fields
+    # compile exactly as before (back-compat), even with toy/unchecked params.
+    for f in bp.get("fields") or []:
+        if f.get("name") in authored_fields:
+            _field_stability_diags(f, diags)
 
     diags.extend(validate_blueprint(bp))
     return CompileResult(bp, diags)
