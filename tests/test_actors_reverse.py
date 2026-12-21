@@ -32,7 +32,7 @@ def test_blueprint_to_actors_derives_capabilities_and_adhesion():
         ],
         "fields": [{"name": "ifn", "D": 0.1, "decay": 0.01, "secretion": [{"type": "I", "rate": 0.5}]}],
     }
-    by = {a.type_name: a for a in blueprint_to_actors(bp)}
+    by = {a.type_name: a for a in blueprint_to_actors(bp) if a.kind == "cell"}
     assert set(by) == {"H", "I"}
     assert by["H"].adhesion == {"H": 5, "medium": 20}
     assert {"verb": "becomes", "to": "I", "rate_expr": "0.1"} in by["H"].capabilities
