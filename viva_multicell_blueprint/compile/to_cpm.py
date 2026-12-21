@@ -22,7 +22,7 @@ from ._shared import (
     type_ids_from_cell_types,
 )
 
-CPM_ADDR = "local:CPMBackend"
+CPM_ADDR = "local:viva_multicell_blueprint.backends.cpm_backend.CPMBackend"
 
 
 def cpm_mechanics_node(blueprint) -> dict:

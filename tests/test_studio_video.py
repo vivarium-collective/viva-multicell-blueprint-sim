@@ -36,7 +36,7 @@ def test_compile_adds_video_node_only_when_requested():
     assert "spatial_video" not in without["state"]
     withv = sego_crossparadigm(backend="cpm", blueprint=_BP, video_out="../../etc/evil name")
     node = withv["state"].get("spatial_video")
-    assert node and node["address"] == "local:SpatialVideoStep"
+    assert node and node["address"] == "local:viva_multicell_blueprint.recording.SpatialVideoStep"
     # a path-traversal attempt is sanitized to a flat basename that resolves INSIDE
     # the _studio_runs dir (no separators survive, so no escape)
     out = Path(node["config"]["out_path"]).resolve()

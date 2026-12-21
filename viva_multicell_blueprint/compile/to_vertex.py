@@ -20,7 +20,7 @@ from viva_multicell_blueprint.compile.base import INPUT_PORTS, OUTPUT_PORTS, lat
 
 from ._shared import _as_cell_nodes, mechanics_seed, resolve_initial_state
 
-VERTEX_ADDR = "local:VertexBackend"
+VERTEX_ADDR = "local:viva_multicell_blueprint.backends.vertex_backend.VertexBackend"
 
 
 def _vertex_chemotaxis(blueprint) -> list[dict]:

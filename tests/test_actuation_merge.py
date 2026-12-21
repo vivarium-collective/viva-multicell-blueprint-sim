@@ -83,7 +83,7 @@ def test_multistep_composite_no_stale_repeat():
         "req_divide": [], "divisions": [],
         "once": proc("local:Once", {}, {"req_divide": ["req_divide"]}),
         "sink": proc("local:Sink", {"divisions": ["divisions"]}, {}),
-        "m": {"_type": "step", "address": "local:CellActuationMergeStep", "config": {},
+        "m": {"_type": "step", "address": "local:viva_multicell_blueprint.mechanism.actuation.CellActuationMergeStep", "config": {},
               "inputs": {"req_divide": ["req_divide"]}, "outputs": {"divisions": ["divisions"]}},
     }}, core=core)
     c.run(4)

@@ -9,7 +9,7 @@ the way CI and local dev install it): an editable install records only a
 ``.pth`` shim in its ``RECORD``, so ``packages_distributions()`` never maps this
 package back to its distribution and the discovery scan skips it entirely. The
 result is that any Process/Step defined IN this package is missing from the
-core's link registry, and a composite addressing ``local:<ProcessName>`` fails
+core's link registry, and a composite addressing ``local:<module>.<ProcessName>`` fails
 at build with::
 
     Exception: no link found at address: {'protocol': 'local', 'data': '<ProcessName>'}
@@ -75,12 +75,19 @@ def _iter_own_process_classes():
 def register_workspace_processes(core):
     """Register this workspace's own Process/Step classes into ``core``.
 
+    Each class is registered under its short name (``local:CPMBackend``, the form older
+    documents use) and under its qualified ``<module>.<Class>`` name (``local:viva_multicell_blueprint.
+    backends.cpm_backend.CPMBackend``, the form this package now emits and compose-api admits).
+    bigraph-schema's discovery registers the qualified name for a non-editable install; an editable
+    install is not discovered, so this registers it there too.
+
     Idempotent: a name already present in ``core.link_registry`` (e.g. provided
     by auto-discovery in a non-editable install) is left untouched.
     """
     for name, cls in _iter_own_process_classes():
-        if name not in core.link_registry:
-            core.register_link(name, cls)
+        for key in (name, f"{cls.__module__}.{cls.__name__}"):
+            if key not in core.link_registry:
+                core.register_link(key, cls)
     return core
 
 

@@ -52,7 +52,7 @@ def bounded_particles(core=None, blueprint=None, backend: str = "vertex", seed_p
         "state": {
             "bounded_particles": {
                 "_type": "process",
-                "address": "local:BoundedParticlesProcess",
+                "address": "local:viva_multicell_blueprint.mechanism.bounded_particles.BoundedParticlesProcess",
                 "config": {
                     "blueprint": blueprint or str(_PATCH),
                     "backend": str(backend),

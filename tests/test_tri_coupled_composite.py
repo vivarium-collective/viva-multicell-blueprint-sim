@@ -33,10 +33,10 @@ def test_document_is_a_multi_node_composite_not_one_process():
     nodes = {k: v for k, v in state.items() if isinstance(v, dict) and v.get("_type") in ("process", "step")}
     # three mechanics twins + consensus/metrics/render steps — a real bigraph, not one wrapper node
     assert set(nodes) == {"vertex", "munk", "cpm", "consensus", "metrics", "render"}
-    assert nodes["vertex"]["address"] == "local:VertexBackend"
-    assert nodes["munk"]["address"] == "local:TriMunkBackend"
-    assert nodes["cpm"]["address"] == "local:CPMShapeFollowerProcess"
-    assert nodes["consensus"]["address"] == "local:TriConsensusStep"
+    assert nodes["vertex"]["address"] == "local:viva_multicell_blueprint.backends.vertex_backend.VertexBackend"
+    assert nodes["munk"]["address"] == "local:viva_multicell_blueprint.backends.tri_munk.TriMunkBackend"
+    assert nodes["cpm"]["address"] == "local:viva_multicell_blueprint.mechanism.tri_cpm_follower.CPMShapeFollowerProcess"
+    assert nodes["consensus"]["address"] == "local:viva_multicell_blueprint.mechanism.tri_consensus.TriConsensusStep"
     # CPM owns area: its cpm_area output feeds the shared target_size store the twins read
     assert nodes["cpm"]["outputs"]["cpm_area"] == ["target_size"]
     assert nodes["vertex"]["inputs"]["target_size"] == ["target_size"]

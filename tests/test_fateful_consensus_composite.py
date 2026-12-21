@@ -40,7 +40,7 @@ def test_document_reuses_the_tri_bigraph_and_adds_the_fate_layer():
     nodes = {k: v for k, v in state.items() if isinstance(v, dict) and v.get("_type") in ("process", "step")}
     assert set(nodes) == {"vertex", "munk", "cpm", "consensus", "metrics", "fate", "fate_render"}
     assert "render" not in nodes          # the fate render is the authoritative overlay
-    assert nodes["fate"]["address"] == "local:FateDynamicsProcess"
+    assert nodes["fate"]["address"] == "local:viva_multicell_blueprint.mechanism.fate_dynamics.FateDynamicsProcess"
     # the mechanics->metabolism coupling: CPM-owned area (the shared target_size store) drives fate
     assert nodes["fate"]["inputs"]["cpm_area"] == ["target_size"]
     assert nodes["fate"]["inputs"]["vertex_footprints"] == ["vertex_footprints"]

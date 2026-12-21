@@ -26,7 +26,7 @@ from ..blueprint.model import Blueprint
 from ..compile import compile as _compile
 from ..core import register_workspace_processes
 
-GRAMMAR_RULES_ADDR = "local:BlueprintGrammarProcess"
+GRAMMAR_RULES_ADDR = "local:viva_grammar.steps.adapters.blueprint.BlueprintGrammarProcess"
 
 # A grammar-shaped rule set (independent per (cell_type, behavior); no ordering /
 # no resistance scalars). Signals are read from the backend readouts alone

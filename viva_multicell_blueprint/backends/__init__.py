@@ -3,11 +3,11 @@
 The concrete backend classes are re-exported here so the workspace core's
 registration walk (``core.build_core`` -> ``register_workspace_processes``, which
 imports each top-level module/subpackage and inspects its namespace) discovers
-them and registers ``local:CPMBackend`` / ``local:VertexBackend`` /
-``local:MunkBackend``.
+them and registers each under its short name (``CPMBackend`` / ``VertexBackend`` /
+``MunkBackend``) and its qualified ``<module>.<Class>`` name.
 ``FakeBackend`` (test scaffolding) is deliberately NOT re-exported here, so it is
 not registered in the production Registry; tests import it from ``.fake_backend``.
-Compiled composites address the backends by that ``local:<name>`` form, so without
+Compiled composites address the backends by the qualified ``local:<module>.<Class>`` form, so without
 these exports the backends live in un-walked submodules and the composite fails to
 build with "no link found at address".
 """

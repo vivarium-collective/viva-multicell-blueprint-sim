@@ -20,7 +20,7 @@ from ._shared import (
     resolve_initial_state,
 )
 
-MUNK_ADDR = "local:MunkBackend"
+MUNK_ADDR = "local:viva_multicell_blueprint.backends.munk_backend.MunkBackend"
 
 
 def munk_mechanics_node(blueprint) -> dict:

@@ -370,7 +370,7 @@ def compile_scene(
     return {"state": {
         "scene_model": {
             "_type": "process",
-            "address": "local:SceneModelProcess",
+            "address": "local:viva_multicell_blueprint.model_format.compile.SceneModelProcess",
             "config": {
                 "scene": scene,
                 "registry": registry,

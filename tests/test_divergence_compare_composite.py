@@ -35,7 +35,7 @@ def test_document_is_four_sub_sims_not_one_process():
         "tri_vertex", "tri_munk", "tri_cpm", "tri_consensus",  # the coupled sub-sim (namespaced)
         "divergence_render", "divergence_metrics",          # compare + readout
     }
-    assert nodes["solo_cpm"]["address"] == "local:FreeCPMFollowerProcess"
+    assert nodes["solo_cpm"]["address"] == "local:viva_multicell_blueprint.mechanism.tri_cpm_follower.FreeCPMFollowerProcess"
     # the coupled arm's stores are namespaced so they don't collide with the solo arms
     assert nodes["tri_cpm"]["outputs"]["cpm_labels"] == ["tri_cpm_labels"]
     assert nodes["solo_cpm"]["outputs"]["cpm_labels"] == ["solo_cpm_labels"]

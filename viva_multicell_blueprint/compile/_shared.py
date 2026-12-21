@@ -8,7 +8,7 @@ shared ``FieldProcess`` / ``RulesProcess`` / ``SystemicODEProcess`` /
 mechanics backend) and nothing else, so the three compiled composites are
 byte-identical everywhere except that single node (the invariant the tests assert).
 
-Addresses use the ``local:<ClassName>`` form; the classes are registered into the
+Addresses use the qualified ``local:<module>.<Class>`` form (the only form compose-api admits); the classes are registered into the
 workspace core by :func:`viva_multicell_blueprint.core.build_core` (the
 ``backends`` / ``mechanism`` subpackages export them so the core's registration
 walk finds them).
@@ -22,11 +22,11 @@ from viva_multicell_blueprint.blueprint.data_loading import from_cell_table, fro
 MEDIUM = "medium"
 
 # --- process addresses (resolved via build_core's link registry) --------------
-FIELD_ADDR = "local:FieldProcess"
-RULES_ADDR = "local:RulesProcess"
-ODE_ADDR = "local:SystemicODEProcess"
-IMMUNE_ADDR = "local:ImmuneRecruitmentProcess"
-COUNTS_ADDR = "local:CellCountStep"
+FIELD_ADDR = "local:viva_multicell_blueprint.mechanism.fields.FieldProcess"
+RULES_ADDR = "local:viva_multicell_blueprint.mechanism.rules.RulesProcess"
+ODE_ADDR = "local:viva_multicell_blueprint.mechanism.systemic_ode.SystemicODEProcess"
+IMMUNE_ADDR = "local:viva_multicell_blueprint.mechanism.immune.ImmuneRecruitmentProcess"
+COUNTS_ADDR = "local:viva_multicell_blueprint.mechanism.counts.CellCountStep"
 
 # Rule kinds RulesProcess (Task 7) accepts. The blueprint ``rules`` section is
 # untyped (the JSON schema only enumerates the structural-declarative kinds); the
@@ -407,7 +407,7 @@ def _video_node(blueprint, backend: str, video_out: str) -> dict:
     out_path = str(_STUDIO_RUNS / f"{_safe_name(video_out)}.html")
     return {
         "_type": "step",
-        "address": "local:SpatialVideoStep",
+        "address": "local:viva_multicell_blueprint.recording.SpatialVideoStep",
         "config": {
             "out_path": out_path,
             "extent_um": [float(x) for x in (dom.get("extent_um") or [50.0, 50.0])],
