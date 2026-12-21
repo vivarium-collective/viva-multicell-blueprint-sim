@@ -75,4 +75,19 @@ def blueprint_to_actors(blueprint: dict | None) -> list[Actor]:
             adhesion={k: v for k, v in adhesion[n].items() if v is not None},
             capabilities=cap_list,
         ))
+
+    # Lift each field definition into a field-actor (the reverse of _field_actor).
+    for f in bp.get("fields") or []:
+        name = f.get("name")
+        if not name:
+            continue
+        dyn = f.get("dynamics") or {}
+        actors.append(Actor(
+            actor=_slug(name), type_name=name, kind="field", label=name,
+            capabilities=[
+                {"verb": "diffuses", "D": f.get("D", f.get("d")),
+                 "dt": dyn.get("dt", 1.0), "substeps": int(dyn.get("substeps", 1))},
+                {"verb": "decays", "rate": f.get("decay", 0.0)},
+            ],
+        ))
     return actors

@@ -1,0 +1,11 @@
+actor: virus
+kind: field
+type_name: virus
+label: Virus
+capabilities:
+- verb: diffuses
+  D: 0.17882616694562153
+  dt: 0.2
+  substeps: 5
+- verb: decays
+  rate: 0.00028612186711299444
