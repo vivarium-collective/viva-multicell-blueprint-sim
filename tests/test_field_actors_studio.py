@@ -57,3 +57,10 @@ def test_field_delete_warns_on_dangling_reference():
 def test_field_card_shows_authors_badge_and_coupled_by():
     assert "authors" in HTML        # the Compile-override badge
     assert "coupled by" in HTML     # derived coupling summary
+
+
+# --- Final review fix: fparam must not coerce an emptied input to 0 ---
+
+def test_fparam_ignores_empty_input():
+    # Clearing a D/dt/substeps/rate box must leave the param unchanged, not write 0.
+    assert 'raw===""' in HTML

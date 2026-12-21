@@ -1694,8 +1694,9 @@ $("#actor-cards").addEventListener("change", ev=>{
   if(act==="name"){ const v=b.value.trim(); if(v && v!==a.type_name){ pendingRenames.push({from:a.type_name, to:v}); if(a.kind==="field") renameFieldRefs(a.type_name, v); else renameActorType(a.type_name, v); a.type_name = v; } renderActors(); }
   else if(act==="size"){ const v=Number(b.value); if(v>0) a.size = v; renderActors(); }
   else if(act==="fparam"){
-    const verb=b.dataset.verb, key=b.dataset.key;
-    let v=Number(b.value); if(key==="substeps") v=Math.round(v);
+    const verb=b.dataset.verb, key=b.dataset.key, raw=b.value.trim();
+    if(raw===""){ renderActors(); return; }   // emptied: leave the param unchanged, restore shown value
+    let v=Number(raw); if(key==="substeps") v=Math.round(v);
     if(!Number.isNaN(v)){
       let c=(a.capabilities=a.capabilities||[]).find(x=>x.verb===verb);
       if(!c){ c={verb}; a.capabilities.push(c); }
