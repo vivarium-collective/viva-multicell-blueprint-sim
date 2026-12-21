@@ -32,14 +32,14 @@ def fateful_consensus_state(blueprint_src, munk_squish: float = 0.8,
     # per-cell metabolism->fate: reads the consensus shape (vertex) + the CPM-owned area
     # (which the tri bigraph writes to the shared target_size store).
     state["fate"] = {
-        "_type": "process", "address": "local:FateDynamicsProcess",
+        "_type": "process", "address": "local:viva_multicell_blueprint.mechanism.fate_dynamics.FateDynamicsProcess",
         "config": {},
         "inputs": {"vertex_footprints": ["vertex_footprints"], "cpm_area": ["target_size"]},
         "outputs": {"mean_metabolite": ["mean_metabolite"],
                     "committed_fraction": ["committed_fraction"], "fate": ["fate_cells"]},
     }
     state["fate_render"] = {
-        "_type": "step", "address": "local:FateRenderStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.fate_dynamics.FateRenderStep",
         "config": {"blueprint": bp_text, "out_path": out_path},
         "inputs": {"vertex_footprints": ["vertex_footprints"], "fate": ["fate_cells"]},
         "outputs": {"n_frames": ["fate_render_state"]},

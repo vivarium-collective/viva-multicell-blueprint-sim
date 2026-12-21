@@ -102,8 +102,8 @@ def test_single_slot_swap_invariant():
             "divisions": ["divisions"], "deaths": ["deaths"]}
     assert stock["rules"]["outputs"] == four
     assert grammar["rules"]["outputs"] == four
-    assert stock["rules"]["address"] == "local:RulesProcess"
-    assert grammar["rules"]["address"] == "local:BlueprintGrammarProcess"
+    assert stock["rules"]["address"] == "local:viva_multicell_blueprint.mechanism.rules.RulesProcess"
+    assert grammar["rules"]["address"] == "local:viva_grammar.steps.adapters.blueprint.BlueprintGrammarProcess"
     # same readout inputs the rules slot consumes
     assert stock["rules"]["inputs"] == grammar["rules"]["inputs"]
 
@@ -114,6 +114,6 @@ def test_demo_generator_builds_and_runs_on_cpm():
     from process_bigraph import Composite
     core = build_core()
     doc = grammar_rules_demo(core=core, backend="cpm", seed=0)
-    assert doc["state"]["rules"]["address"] == "local:BlueprintGrammarProcess"
+    assert doc["state"]["rules"]["address"] == "local:viva_grammar.steps.adapters.blueprint.BlueprintGrammarProcess"
     sim = Composite(doc, core=core)
     sim.run(6)  # a few shared-mechanism steps; must not raise

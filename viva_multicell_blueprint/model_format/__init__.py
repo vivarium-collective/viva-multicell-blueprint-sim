@@ -2,7 +2,8 @@
 
 ``SceneModelProcess`` is re-exported here so the workspace core's registration walk
 (``core.build_core`` -> ``register_workspace_processes``) discovers it and registers
-``local:SceneModelProcess``; compiled scene composites address it by that form.
+it under its short and qualified names; compiled scene composites address it by the qualified
+``local:viva_multicell_blueprint.model_format.compile.SceneModelProcess``.
 """
 
 from viva_multicell_blueprint.model_format.compile import SceneModelProcess, compile_scene

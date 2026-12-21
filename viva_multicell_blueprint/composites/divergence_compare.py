@@ -67,7 +67,7 @@ def divergence_compare_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 
     mnode["inputs"] = {}
     mnode["outputs"] = {"positions": ["solo_munk_positions"], "footprints": ["solo_munk_footprints"]}
     cnode = {
-        "_type": "process", "address": "local:FreeCPMFollowerProcess",
+        "_type": "process", "address": "local:viva_multicell_blueprint.mechanism.tri_cpm_follower.FreeCPMFollowerProcess",
         "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "cpm_temp": float(cpm_temp)},
         "inputs": {},
         "outputs": {"positions": ["solo_cpm_positions"], "cpm_area": ["solo_cpm_area"],
@@ -84,7 +84,7 @@ def divergence_compare_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 
     out_path = str(workspace_root() / "workspace" / "reports" / "assets"
                    / (str(overlay_out).replace("/", "_") + ".html"))
     state["divergence_render"] = {
-        "_type": "step", "address": "local:DivergenceRenderStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.divergence_render.DivergenceRenderStep",
         "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "out_path": out_path,
                    "render_every": int(render_every)},
         "inputs": {
@@ -98,7 +98,7 @@ def divergence_compare_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 
         "outputs": {"n_frames": ["render_state"]},
     }
     state["divergence_metrics"] = {
-        "_type": "step", "address": "local:DivergenceMetricsStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.divergence_render.DivergenceMetricsStep",
         "inputs": {"solo_cpm_positions": ["solo_cpm_positions"],
                    "tri_cpm_positions": ["tri_cpm_positions"]},
         "outputs": {"cpm_vs_coupled_drift": ["cpm_vs_coupled_drift"], "n_cells": ["n_cells"]},

@@ -2,9 +2,9 @@
 
 The Process classes are re-exported here so the workspace core's registration walk
 (``core.build_core`` -> ``register_workspace_processes``) discovers them and
-registers ``local:FieldProcess`` / ``local:RulesProcess`` / ``local:SystemicODEProcess``
-/ ``local:ImmuneRecruitmentProcess``. Compiled composites address the shared
-mechanism by that ``local:<name>`` form.
+registers ``FieldProcess`` / ``RulesProcess`` / ``SystemicODEProcess`` / ``ImmuneRecruitmentProcess``
+under their short and qualified ``<module>.<Class>`` names. Compiled composites address the shared
+mechanism by the qualified ``local:<module>.<Class>`` form.
 """
 from __future__ import annotations
 

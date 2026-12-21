@@ -61,7 +61,7 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
     # munk twin: TriMunkBackend (declares the nudge port), springs toward the consensus
     # and sizes to the CPM area.
     mnode = dict(munk_mechanics_node(bp))
-    mnode["address"] = "local:TriMunkBackend"
+    mnode["address"] = "local:viva_multicell_blueprint.backends.tri_munk.TriMunkBackend"
     mnode["config"] = {**mnode["config"], "munk_squish": float(munk_squish)}
     mnode["inputs"] = {"nudge": ["nudge"], "target_size": ["target_size"]}
     mnode["outputs"] = {"positions": ["munk_positions"], "footprints": ["munk_footprints"]}
@@ -69,7 +69,7 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
     # CPM twin: follows the vertex shape (shifted by offsets), owns area (-> target_size).
     cpm_node = {
         "_type": "process",
-        "address": "local:CPMShapeFollowerProcess",
+        "address": "local:viva_multicell_blueprint.mechanism.tri_cpm_follower.CPMShapeFollowerProcess",
         "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "cpm_temp": float(cpm_temp)},
         "inputs": {"footprints": ["vertex_footprints"], "offsets": ["offsets"]},
         "outputs": {"positions": ["cpm_positions"], "cpm_area": ["target_size"],
@@ -77,13 +77,13 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
     }
 
     consensus = {
-        "_type": "step", "address": "local:TriConsensusStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.tri_consensus.TriConsensusStep",
         "inputs": {"cpm_positions": ["cpm_positions"], "vertex_positions": ["vertex_positions"],
                    "munk_positions": ["munk_positions"]},
         "outputs": {"nudge": ["nudge"], "offsets": ["offsets"]},
     }
     metrics = {
-        "_type": "step", "address": "local:TriMetricsStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.tri_consensus.TriMetricsStep",
         "inputs": {"cpm_positions": ["cpm_positions"], "vertex_positions": ["vertex_positions"],
                    "munk_positions": ["munk_positions"]},
         "outputs": {"consensus_spread": ["consensus_spread"], "n_cells": ["n_cells"]},
@@ -93,7 +93,7 @@ def tri_coupled_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 1.0,
     out_path = str(workspace_root() / "workspace" / "reports" / "assets"
                    / (str(overlay_out).replace("/", "_") + ".html"))
     render = {
-        "_type": "step", "address": "local:TriRenderStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.tri_render.TriRenderStep",
         "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "out_path": out_path},
         "inputs": {"cpm_labels": ["cpm_labels"], "cpm_to_bid": ["cpm_to_bid"],
                    "vertex_footprints": ["vertex_footprints"], "munk_footprints": ["munk_footprints"]},

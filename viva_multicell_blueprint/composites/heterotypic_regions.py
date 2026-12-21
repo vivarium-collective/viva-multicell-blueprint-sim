@@ -33,7 +33,7 @@ def heterotypic_regions(core=None, extent: int = 30, n_epi: int = 6, n_mes: int 
         "state": {
             "heterotypic_regions": {
                 "_type": "process",
-                "address": "local:HeterotypicRegionsProcess",
+                "address": "local:viva_multicell_blueprint.mechanism.heterotypic_regions.HeterotypicRegionsProcess",
                 "config": {"extent": int(extent), "n_epi": int(n_epi), "n_mes": int(n_mes),
                            "overlay_out": str(overlay_out)},
                 "inputs": {},

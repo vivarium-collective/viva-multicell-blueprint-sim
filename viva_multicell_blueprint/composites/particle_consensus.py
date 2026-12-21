@@ -36,7 +36,7 @@ def particle_consensus_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 
                    / (str(overlay_out).replace("/", "_") + ".html"))
     # confined-Smoldyn Process: reads the consensus boundary, writes molecule positions + metrics
     state["particles"] = {
-        "_type": "process", "address": "local:ParticleConfinementProcess",
+        "_type": "process", "address": "local:viva_multicell_blueprint.mechanism.particle_confinement.ParticleConfinementProcess",
         "config": {"seed_per_cell": int(seed_per_cell)},
         "inputs": {"vertex_footprints": ["vertex_footprints"]},
         "outputs": {"n_particles": ["n_particles"], "confined_fraction": ["confined_fraction"],
@@ -44,7 +44,7 @@ def particle_consensus_state(blueprint_src, cpm_res: int = 3, cpm_temp: float = 
     }
     # terminal overlay renderer: three mechanics panels + the Smoldyn-in-consensus panel
     state["particle_render"] = {
-        "_type": "step", "address": "local:ParticleRenderStep",
+        "_type": "step", "address": "local:viva_multicell_blueprint.mechanism.particle_confinement.ParticleRenderStep",
         "config": {"blueprint": bp_text, "cpm_res": int(cpm_res), "out_path": out_path},
         "inputs": {"cpm_labels": ["cpm_labels"], "cpm_to_bid": ["cpm_to_bid"],
                    "vertex_footprints": ["vertex_footprints"], "munk_footprints": ["munk_footprints"],

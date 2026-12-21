@@ -35,7 +35,7 @@ def test_document_reuses_the_tri_bigraph_and_adds_the_particle_layer():
     assert set(nodes) == {"vertex", "munk", "cpm", "consensus", "metrics",
                           "particles", "particle_render"}
     assert "render" not in nodes          # the particle render is the authoritative overlay
-    assert nodes["particles"]["address"] == "local:ParticleConfinementProcess"
+    assert nodes["particles"]["address"] == "local:viva_multicell_blueprint.mechanism.particle_confinement.ParticleConfinementProcess"
     # the confining boundary IS the consensus boundary (the vertex footprints)
     assert nodes["particles"]["inputs"]["vertex_footprints"] == ["vertex_footprints"]
     assert nodes["particles"]["outputs"]["particles"] == ["particles_xy"]

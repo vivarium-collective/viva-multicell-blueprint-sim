@@ -46,7 +46,7 @@ def fateful_tissue(core=None, blueprint=None, seed_per_cell: int = 50, c_thresho
         "state": {
             "fateful_tissue": {
                 "_type": "process",
-                "address": "local:FatefulTissueProcess",
+                "address": "local:viva_multicell_blueprint.mechanism.fateful_tissue.FatefulTissueProcess",
                 "config": {
                     "blueprint": blueprint or str(_PATCH),
                     "backend": "vertex",

@@ -19,8 +19,8 @@ from .to_cpm import cpm_mechanics_node
 from .to_munk import munk_mechanics_node
 from .to_vertex import vertex_mechanics_node
 
-MERGE_ADDR = "local:CellActuationMergeStep"
-SUBCELLULAR_ADDR = "local:SubcellularProcess"
+MERGE_ADDR = "local:viva_multicell_blueprint.mechanism.actuation.CellActuationMergeStep"
+SUBCELLULAR_ADDR = "local:viva_multicell_blueprint.mechanism.subcellular.SubcellularProcess"
 # The ONE backend registry: backend name -> its mechanics-node builder.
 MECHANICS_NODE_BUILDERS = {
     "cpm": cpm_mechanics_node,

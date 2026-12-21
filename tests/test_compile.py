@@ -138,8 +138,8 @@ def test_mechanism_stores_identical_across_backends(tmp_path):
 
     # the mechanics nodes DO differ (that is the whole point) -- a distinct engine each.
     addrs = {b: states[b]["mechanics"]["address"] for b in states}
-    assert addrs == {"cpm": "local:CPMBackend", "vertex": "local:VertexBackend",
-                     "munk": "local:MunkBackend"}
+    assert addrs == {"cpm": "local:viva_multicell_blueprint.backends.cpm_backend.CPMBackend", "vertex": "local:viva_multicell_blueprint.backends.vertex_backend.VertexBackend",
+                     "munk": "local:viva_multicell_blueprint.backends.munk_backend.MunkBackend"}
     assert len(set(addrs.values())) == 3
 
     # adhesion was lowered per backend (type_ids from cell_type order -> stable tags)
