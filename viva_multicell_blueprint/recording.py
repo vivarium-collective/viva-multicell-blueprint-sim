@@ -108,9 +108,17 @@ class SpatialVideoStep(Step):
 
     def _render(self) -> None:
         try:
-            fig = single_playback(self._frames, self._grid, backend=self._backend,
+            # Drop frames with no geometry yet. A center-based / vertex backend places
+            # its polygons on the first stepped update, so the step-0 frame carries no
+            # footprints and renders as an empty axes — if it is the first displayed
+            # frame the whole playback looks blank until you scrub. Render only frames
+            # that actually have cells (fall back to all frames if none qualify).
+            frames = [f for f in self._frames if (f.get("polygons") or f.get("occupancy"))]
+            if not frames:
+                frames = self._frames
+            fig = single_playback(frames, self._grid, backend=self._backend,
                                   max_frames=self._max_frames,
-                                  title=f"Spatial playback — {self._backend} ({len(self._frames)} steps)")
+                                  title=f"Spatial playback — {self._backend} ({len(frames)} steps)")
             tmp = self._out.with_suffix(".tmp")
             tmp.write_text(fig.to_html(include_plotlyjs="cdn"), encoding="utf-8")
             os.replace(tmp, self._out)   # atomic: never serve a half-written file
