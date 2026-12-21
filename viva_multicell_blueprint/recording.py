@@ -22,6 +22,7 @@ from process_bigraph import Step
 
 from .compare.raster import frame_from_backend
 from .viz import single_playback
+from ._workspace import assets_path
 
 
 class SpatialVideoStep(Step):
@@ -50,7 +51,7 @@ class SpatialVideoStep(Step):
     }
 
     def initialize(self, config):
-        self._out = Path(config["out_path"])
+        self._out = assets_path(config["out_path"], "spatial_video.html")
         self._out.parent.mkdir(parents=True, exist_ok=True)
         self._grid = {"extent_um": list(config.get("extent_um") or [50.0, 50.0]),
                       "grid_resolution_um": float(config.get("grid_resolution_um", 1.0))}

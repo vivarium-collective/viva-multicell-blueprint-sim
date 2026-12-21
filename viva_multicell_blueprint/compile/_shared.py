@@ -390,7 +390,11 @@ from viva_multicell_blueprint._workspace import workspace_root as _workspace_roo
 
 # Where the per-run spatial videos are written: workspace/reports/assets/_studio_runs/
 # is served by the workbench at /assets/_studio_runs/, so the Studio UI can open them.
-_STUDIO_RUNS = _workspace_root() / "workspace" / "reports" / "assets" / "_studio_runs"
+def _studio_runs() -> Path:
+    """Where this run's spatial video goes, read when the document is built (not once at import), so it
+    names the same directory ``assets_path`` will accept when the step runs."""
+    from viva_multicell_blueprint._workspace import assets_dir
+    return assets_dir() / "_studio_runs"
 
 
 def _safe_name(name: str) -> str:
@@ -404,7 +408,7 @@ def _video_node(blueprint, backend: str, video_out: str) -> dict:
     playback HTML to reports/assets/_studio_runs/<video_out>.html."""
     dom = blueprint.domain or {}
     fields = blueprint.fields or []
-    out_path = str(_STUDIO_RUNS / f"{_safe_name(video_out)}.html")
+    out_path = str(_studio_runs() / f"{_safe_name(video_out)}.html")
     return {
         "_type": "step",
         "address": "local:viva_multicell_blueprint.recording.SpatialVideoStep",

@@ -15,6 +15,28 @@ class FieldExtracellular:
         self.extent = tuple(extent) if extent else (float(shape[1]), float(shape[0]))
         self.grids = {sp: np.zeros(self.shape, float) for sp in species}
 
+    def to_config(self) -> dict:
+        """The field as plain data: what a submitted composite document carries.
+
+        The constructor arguments, plus the concentration grid of any species that is not all zero
+        (a prebuilt field handed to ``compile_scene`` keeps what it holds)."""
+        config = {"shape": [int(n) for n in self.shape], "species": list(self.grids),
+                  "diffusion": float(self.diffusion), "decay": float(self.decay),
+                  "extent": [float(x) for x in self.extent]}
+        filled = {sp: grid.tolist() for sp, grid in self.grids.items() if np.any(grid)}
+        if filled:
+            config["grids"] = filled
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict) -> FieldExtracellular:
+        config = dict(config)
+        grids = config.pop("grids", {})
+        field = cls(**config)
+        for species, values in grids.items():
+            field.grids[species] = np.asarray(values, float).reshape(field.shape)
+        return field
+
     def has(self, species: str) -> bool:
         return species in self.grids
 

@@ -30,6 +30,7 @@ from process_bigraph import Process, Step
 
 from ..particles import SmoldynRunner
 from .bounded_particles import _rand_in_poly
+from .._workspace import assets_path
 
 
 def _polys_from_footprints(vfoot) -> dict:
@@ -130,8 +131,7 @@ class ParticleRenderStep(Step):
         self.RES = int(self.config.get("cpm_res", 3))
         self.W, self.H = float(ext[0]), float(ext[1])
         self.nx, self.ny = int(self.W * self.RES), int(self.H * self.RES)
-        self._out = Path(str(self.config.get("out_path")
-                             or (Path("workspace/reports/assets") / "particle_consensus.html")))
+        self._out = assets_path(self.config.get("out_path"), "particle_consensus.html")
         self._frames: list[dict] = []
         self._imgs: list[str] = []
         self._gif: list = []

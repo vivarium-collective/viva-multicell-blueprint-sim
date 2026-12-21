@@ -24,6 +24,7 @@ import numpy as np
 from process_bigraph import Step
 
 from .tri_coupled import _resolve_blueprint
+from .._workspace import assets_path
 
 
 class TriRenderStep(Step):
@@ -42,8 +43,7 @@ class TriRenderStep(Step):
         self.RES = int(self.config.get("cpm_res", 3))
         self.W, self.H = float(ext[0]), float(ext[1])
         self.nx, self.ny = int(self.W * self.RES), int(self.H * self.RES)
-        self._out = Path(str(self.config.get("out_path")
-                             or (Path("workspace/reports/assets") / "tri_coupled.html")))
+        self._out = assets_path(self.config.get("out_path"), "tri_coupled.html")
         self._frames: list[dict] = []     # accumulated per-step geometry
         self._frame_imgs: list[str] = []  # cached per-frame PNG data-URIs
         self._gif_frames: list = []       # cached PIL frames for the GIF

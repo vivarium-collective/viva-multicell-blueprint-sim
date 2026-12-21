@@ -28,6 +28,7 @@ from ..blueprint.model import Blueprint
 from ..compile import compile as _compile
 from ..core import build_core
 from ..particles import SmoldynRunner
+from .._workspace import assets_path, blueprint_file, safe_asset_name
 
 _CELL_PAL = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b",
              "#e377c2", "#17becf", "#bcbd22", "#7f7f7f", "#393b79", "#637939",
@@ -41,9 +42,9 @@ def _resolve_blueprint(src):
         return Blueprint.from_dict(src)
     import yaml
     text = str(src)
-    p = Path(text)
-    if len(text) < 512 and p.exists():
-        return Blueprint.load(p)
+    path = blueprint_file(text)
+    if path is not None:
+        return Blueprint.load(path)
     doc = yaml.safe_load(text)
     if not isinstance(doc, dict):
         raise ValueError("blueprint must be a path, inline YAML mapping, or dict")
@@ -101,7 +102,7 @@ class BoundedParticlesProcess(Process):
         self._divisions_total = 0
         self._divide_every = int(self.config.get("divide_every", 8))
         self._seed_n = int(self.config.get("seed_per_cell", 60))
-        self._out = Path("workspace/reports/assets") / (str(self.config.get("overlay_out", "bounded_particles")) + ".html")
+        self._out = assets_path(None, safe_asset_name(self.config.get("overlay_out", "bounded_particles"), "bounded_particles") + ".html")
         # seed particles into the starting cells
         g0 = self._emit()
         for cid, poly in self._footprints(g0).items():

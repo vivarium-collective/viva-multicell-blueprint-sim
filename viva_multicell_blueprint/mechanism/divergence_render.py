@@ -20,6 +20,7 @@ import math
 import numpy as np
 
 from process_bigraph import Step
+from .._workspace import assets_path
 
 
 def _bid_type_from_footprints(*foots) -> dict:
@@ -72,8 +73,7 @@ class DivergenceRenderStep(Step):
         self.W, self.H = float(ext[0]), float(ext[1])
         self.nx, self.ny = int(self.W * self.RES), int(self.H * self.RES)
         self._every = max(1, int(self.config.get("render_every", 1) or 1))
-        self._out = Path(str(self.config.get("out_path")
-                             or (Path("workspace/reports/assets") / "divergence_compare.html")))
+        self._out = assets_path(self.config.get("out_path"), "divergence_compare.html")
         self._frames: list[dict] = []
         self._uris: list[str] = []
         self._gif: list = []
