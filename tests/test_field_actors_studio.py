@@ -39,3 +39,14 @@ def test_renderActors_branches_on_kind_with_fields_group():
 def test_picker_groups_by_kind():
     assert "optgroup" in HTML
     assert 'label="Fields"' in HTML and 'label="Cells"' in HTML
+
+
+# --- Task 4: field rename/delete cascade ---
+
+def test_field_rename_cascade_present():
+    assert "renameFieldRefs" in HTML        # cell caps' `field` param follows a field rename
+    assert "f.name" in HTML                 # renameInBlueprint rewrites the field's name
+
+
+def test_field_delete_warns_on_dangling_reference():
+    assert "still referenced by" in HTML    # field delete warns, does not silently dangle

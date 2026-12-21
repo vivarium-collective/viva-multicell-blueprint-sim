@@ -1427,6 +1427,12 @@ function renameActorType(oldName, newName){
     }
   });
 }
+// Rename a FIELD everywhere it is referenced: every cell capability whose `field`
+// param names it (secretes/consumes/chemotaxis), across the roster.
+function renameFieldRefs(oldName, newName){
+  if(!oldName || !newName || oldName===newName) return;
+  actors.forEach(x=>{ (x.capabilities||[]).forEach(c=>{ if(c.field===oldName) c.field=newName; }); });
+}
 // Deleting an actor: drop every reference to its type from the remaining roster —
 // adhesion partners and kill/transition capabilities that targeted it — so Compile
 // doesn't warn about dangling references. (The compiler also reconciles the
@@ -1453,7 +1459,7 @@ function renameInBlueprint(bp, old, nw){
   (is.extra_blocks||[]).forEach(b=>{ if(b && b.type===old) b.type=nw; });
   if(is.infected_seed && is.infected_seed.type===old) is.infected_seed.type=nw;
   if(bp.immune && bp.immune.types) Object.keys(bp.immune.types).forEach(k=>{ if(bp.immune.types[k]===old) bp.immune.types[k]=nw; });
-  (bp.fields||[]).forEach(f=>{ ["chemotaxis","secretion","uptake"].forEach(lk=>{ (f[lk]||[]).forEach(e=>{ if(e && e.type===old) e.type=nw; }); }); });
+  (bp.fields||[]).forEach(f=>{ if(f.name===old) f.name=nw; ["chemotaxis","secretion","uptake"].forEach(lk=>{ (f[lk]||[]).forEach(e=>{ if(e && e.type===old) e.type=nw; }); }); });
   (bp.cell_types||[]).forEach(c=>{ if(c.name===old) c.name=nw; });
   (bp.adhesion||[]).forEach(r=>{ ["a","b"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
 }
@@ -1613,7 +1619,15 @@ $("#actor-cards").addEventListener("click", async ev=>{
   const b = ev.target.closest("[data-act]"); if(!b || b.tagName==="SELECT" || b.tagName==="INPUT") return;
   const i = +b.dataset.i, a = actors[i], act = b.dataset.act;
   if(act==="toggle"){ if(actorOpen.has(a._uid)) actorOpen.delete(a._uid); else actorOpen.add(a._uid); renderActors(); }
-  else if(act==="rm"){ const gone=a.type_name; actorOpen.delete(a._uid); actors.splice(i,1); removeActorRefs(gone); renderActors(); }
+  else if(act==="rm"){
+    const gone=a.type_name, wasField=a.kind==="field";
+    actorOpen.delete(a._uid); actors.splice(i,1);
+    if(wasField){
+      const refs = actors.filter(x=>(x.capabilities||[]).some(c=>c.field===gone)).map(x=>x.type_name);
+      if(refs.length) actorMsg("warning", `field '${gone}' deleted, but still referenced by: ${refs.join(", ")} — update or remove those capabilities.`);
+    } else { removeActorRefs(gone); }
+    renderActors();
+  }
   else if(act==="rmcap"){ a.capabilities.splice(+b.dataset.j,1); renderActors(); }
   else if(act==="caphelp"){
     const li = b.closest("li"); const desc = li && li.querySelector(".cap-desc");
@@ -1661,7 +1675,7 @@ $("#actor-cards").addEventListener("change", ev=>{
   const b = ev.target.closest("[data-act]"); if(!b) return;
   const i = +b.dataset.i, a = actors[i]; if(!a) return;
   const act = b.dataset.act;
-  if(act==="name"){ const v=b.value.trim(); if(v && v!==a.type_name){ pendingRenames.push({from:a.type_name, to:v}); renameActorType(a.type_name, v); a.type_name = v; } renderActors(); }
+  if(act==="name"){ const v=b.value.trim(); if(v && v!==a.type_name){ pendingRenames.push({from:a.type_name, to:v}); if(a.kind==="field") renameFieldRefs(a.type_name, v); else renameActorType(a.type_name, v); a.type_name = v; } renderActors(); }
   else if(act==="size"){ const v=Number(b.value); if(v>0) a.size = v; renderActors(); }
   else if(act==="fparam"){
     const verb=b.dataset.verb, key=b.dataset.key;
