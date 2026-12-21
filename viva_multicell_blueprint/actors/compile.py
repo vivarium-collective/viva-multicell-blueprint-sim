@@ -235,9 +235,8 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         if a.type_name in authored_fields:
             _diag(diags, "error", f"actors/{a.actor}",
                   f"duplicate field type_name {a.type_name!r}")
-            continue
         authored_fields.add(a.type_name)
-        _field_actor(a, fields, diags)
+        _field_actor(a, fields, diags)   # last-wins: a later duplicate overwrites
 
     cell_types, rules = [], []
     for a in cells:

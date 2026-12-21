@@ -45,11 +45,13 @@ def test_env_field_without_actor_is_preserved():
     assert _fields(bp)["ifn"]["D"] == 7.8
 
 
-def test_duplicate_field_actor_errors():
-    mk = lambda: Actor.from_dict({"actor": "virus", "kind": "field", "type_name": "virus",
-        "capabilities": [{"verb": "diffuses", "D": 0.18, "dt": 0.2, "substeps": 5}]})
-    diags = actors_to_blueprint([mk(), mk()], {}).diagnostics
-    assert any(d["severity"] == "error" and "virus" in d["message"] for d in diags)
+def test_duplicate_field_actor_errors_and_last_wins():
+    mk = lambda D: Actor.from_dict({"actor": "virus", "kind": "field", "type_name": "virus",
+        "capabilities": [{"verb": "diffuses", "D": D, "dt": 0.2, "substeps": 5}]})
+    r = actors_to_blueprint([mk(0.10), mk(0.20)], {})
+    assert any(d["severity"] == "error" and "virus" in d["message"] for d in r.diagnostics)
+    # last-wins: the second field-actor's params are the ones authored
+    assert _fields(r.blueprint)["virus"]["D"] == 0.20
 
 
 # --- Task 3: stability diagnostics ---
