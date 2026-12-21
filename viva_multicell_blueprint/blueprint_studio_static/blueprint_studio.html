@@ -148,6 +148,9 @@
   /* actors panel */
   .ac-count{color:var(--muted);font-weight:400;font-size:13px;margin-left:4px}
   .ac-empty{color:var(--muted);font-size:13px;padding:8px 2px}
+  .ac-group{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .ac-group-n{font-weight:500;opacity:.7}
+  .ac-kindtag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fieldc);border:1px solid var(--fieldc);border-radius:10px;padding:0 6px}
   .actor-card{border:1px solid var(--line);border-radius:8px;margin-top:6px;background:var(--bg)}
   .actor-card .ac-head{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;user-select:none}
   .actor-card .ac-head:hover{background:var(--card)}
@@ -1373,6 +1376,8 @@ let _actorUid = 0;
 const actorOpen = new Set();                 // which actors (by _uid) are expanded
 function actorUid(a){ if(a._uid==null) a._uid = ++_actorUid; return a; }
 const ACTOR_VERBS = ["chemotaxis","secretes","consumes","kills","becomes","recruited"];
+// Field-actor verbs — a field's intrinsic PDE params (kind="field" cards only).
+const FIELD_VERBS = ["diffuses","decays"];
 // The capability vocabulary — what each verb does and the parameters it takes.
 // This is the UI-side mirror of actors/compile.py; keep them in step.
 const CAP_SCHEMA = {
@@ -1382,7 +1387,14 @@ const CAP_SCHEMA = {
   kills:      {d:"Cell kills a neighbouring type on contact (this cell is the killer).", p:"target=<type> rate_expr=<expr> [to=<type>, default D]", e:"target=I rate_expr=0.4"},
   becomes:    {d:"Cell turns into another cell type.",                     p:"to=<type> rate_expr=<expr>",      e:"to=I rate_expr=g_hv * field['virus']"},
   recruited:  {d:"Cell is recruited from a systemic pool (Compile scaffolds immune + a latent pool + ODE).", p:"lineage=macrophage|nk|cd8", e:"lineage=cd8"},
+  diffuses:   {d:"Field spreads on the shared grid by reaction–diffusion.", p:"D=<number> dt=<number> substeps=<int>", e:"D=0.18 dt=0.2 substeps=5"},
+  decays:     {d:"Field decays (first-order) each step.",                   p:"rate=<number>",                   e:"rate=0.0003"},
 };
+// Read a field-actor capability param (e.g. the current D of its `diffuses` cap).
+function capParam(a, verb, key){
+  const c = (a.capabilities||[]).find(x=>x.verb===verb);
+  return c && c[key]!=null ? c[key] : "";
+}
 function capHint(v){
   const s = CAP_SCHEMA[v]; if(!s) return "";
   return `<b>${esc(v)}</b> — ${esc(s.d)}<br><span class="muted">params:</span> <code>${esc(s.p)}</code>`
@@ -1445,19 +1457,45 @@ function renameInBlueprint(bp, old, nw){
   (bp.cell_types||[]).forEach(c=>{ if(c.name===old) c.name=nw; });
   (bp.adhesion||[]).forEach(r=>{ ["a","b"].forEach(k=>{ if(r[k]===old) r[k]=nw; }); });
 }
-function renderActors(){
-  const box = $("#actor-cards"); box.innerHTML = "";
-  const n = actors.length;
-  const countEl = $("#actor-count"); if(countEl) countEl.textContent = n ? "("+n+")" : "";
-  if(!n){
-    box.innerHTML = LIVE
-      ? '<div class="ac-empty">No actors yet. Choose a starting blueprint above — its cell types load here — or pick one and press <strong>+ Add</strong>.</div>'
-      : '<div class="ac-empty">📄 Published <strong>read-only</strong> snapshot — the Actors builder (templates · <strong>+ Add</strong> · <strong>Compile</strong> · <strong>Save</strong> · <strong>Run</strong>) needs a live server. Open this workspace with <code>vivarium-workbench serve</code> → Explore → Blueprint Studio to build and run. The committed blueprint is shown below.</div>';
-    return;
+function groupHeader(label, count){
+  return `<div class="ac-group"><span class="ac-group-h">${label}</span><span class="ac-group-n">${count}</span></div>`;
+}
+// A field-actor card: PDE params (diffuses/decays), no size/adhesion/cell-verbs.
+function fieldCardHtml(a, i, open){
+  const D=capParam(a,"diffuses","D"), dt=capParam(a,"diffuses","dt"),
+        sub=capParam(a,"diffuses","substeps"), rate=capParam(a,"decays","rate");
+  const summary = `D ${actorEsc(D)} &middot; decay ${actorEsc(rate)}`;
+  let html =
+    `<div class="ac-head" data-i="${i}" data-act="toggle">
+       <span class="ac-chev">${open?"▾":"▸"}</span>
+       <strong class="ac-name">${actorEsc(a.type_name)}</strong>
+       <span class="ac-kindtag">field</span>
+       <span class="ac-summary">${summary}</span>
+       <button class="xbtn ac-rm" data-i="${i}" data-act="rm" title="Remove this field">&times;</button>
+     </div>`;
+  if(open){
+    html +=
+    `<div class="ac-body">
+       <div class="ac-props">
+         <label class="ac-field">Field name<input class="ein" data-i="${i}" data-act="name" value="${actorEsc(a.type_name)}"></label>
+       </div>
+       <div class="ac-fieldlbl">Diffusion <span class="muted" style="font-weight:400">— reaction–diffusion on the shared grid</span></div>
+       <div class="ac-props">
+         <label class="ac-field ac-field-sm">D<input class="ein" type="number" step="any" data-i="${i}" data-act="fparam" data-verb="diffuses" data-key="D" value="${actorEsc(D)}"></label>
+         <label class="ac-field ac-field-sm">dt<input class="ein" type="number" step="any" data-i="${i}" data-act="fparam" data-verb="diffuses" data-key="dt" value="${actorEsc(dt)}"></label>
+         <label class="ac-field ac-field-sm">substeps<input class="ein" type="number" step="1" data-i="${i}" data-act="fparam" data-verb="diffuses" data-key="substeps" value="${actorEsc(sub)}"></label>
+       </div>
+       <div class="ac-fieldlbl">Decay</div>
+       <div class="ac-props">
+         <label class="ac-field ac-field-sm">rate<input class="ein" type="number" step="any" data-i="${i}" data-act="fparam" data-verb="decays" data-key="rate" value="${actorEsc(rate)}"></label>
+       </div>
+       <div class="ac-help" style="font-size:12px;color:var(--muted)">Stability: <code>substeps &times; dt = 1</code> and <code>4 &times; D &times; dt &lt; 1</code>. Coupling (which cells secrete/sense this field) is set on the <b>cell</b> cards.</div>
+       <div class="actor-json" style="display:none;margin-top:8px"></div>
+     </div>`;
   }
-  actors.forEach((a,i)=>{
-    actorUid(a);
-    const open = actorOpen.has(a._uid);
+  return `<div class="actor-card${open?" open":""}">${html}</div>`;
+}
+function cellCardHtml(a, i, open){
     const ncap = (a.capabilities||[]).length;
     const nadh = Object.keys(a.adhesion||{}).length;
     const adh = Object.entries(a.adhesion||{}).map(([k,v])=>k+": "+v).join(", ") || "none";
@@ -1467,8 +1505,6 @@ function renderActors(){
       const _cs = CAP_SCHEMA[verb] || {d:""};
       return `<li><span class="cap-verb" data-act="caphelp" data-verb="${actorEsc(verb)}" title="${actorEsc(_cs.d)}" style="cursor:help;text-decoration:underline dotted">${actorEsc(verb)}</span> ${actorEsc(ps)} <button class="xbtn" data-i="${i}" data-j="${j}" data-act="rmcap" title="Remove capability">&times;</button><div class="cap-desc" style="display:none"></div></li>`;
     }).join("");
-    const card = document.createElement("div");
-    card.className = "actor-card" + (open?" open":"");
     const summary = `size ${actorEsc(a.size)} &middot; ${ncap} cap${ncap===1?"":"s"}${nadh?" &middot; "+nadh+" adhesion":""}`;
     let html =
       `<div class="ac-head" data-i="${i}" data-act="toggle">
@@ -1512,9 +1548,29 @@ function renderActors(){
          <div class="actor-json" style="display:none;margin-top:8px"></div>
        </div>`;
     }
-    card.innerHTML = html;
-    box.appendChild(card);
+    return `<div class="actor-card${open?" open":""}">${html}</div>`;
+}
+function renderActors(){
+  const box = $("#actor-cards"); box.innerHTML = "";
+  const n = actors.length;
+  const countEl = $("#actor-count"); if(countEl) countEl.textContent = n ? "("+n+")" : "";
+  if(!n){
+    box.innerHTML = LIVE
+      ? '<div class="ac-empty">No actors yet. Choose a starting blueprint above — its cell types load here — or pick one and press <strong>+ Add</strong>.</div>'
+      : '<div class="ac-empty">📄 Published <strong>read-only</strong> snapshot — the Actors builder (templates · <strong>+ Add</strong> · <strong>Compile</strong> · <strong>Save</strong> · <strong>Run</strong>) needs a live server. Open this workspace with <code>vivarium-workbench serve</code> → Explore → Blueprint Studio to build and run. The committed blueprint is shown below.</div>';
+    return;
+  }
+  const cells = [], fields = [];
+  actors.forEach((a,i)=>{
+    actorUid(a);
+    const open = actorOpen.has(a._uid);
+    if(a.kind==="field") fields.push(fieldCardHtml(a,i,open));
+    else cells.push(cellCardHtml(a,i,open));
   });
+  let out = "";
+  if(cells.length) out += groupHeader("Cells", cells.length) + cells.join("");
+  if(fields.length) out += groupHeader("Fields", fields.length) + fields.join("");
+  box.innerHTML = out;
 }
 async function actorFetchCatalog(){
   let r = null;
@@ -1602,6 +1658,15 @@ $("#actor-cards").addEventListener("change", ev=>{
   const act = b.dataset.act;
   if(act==="name"){ const v=b.value.trim(); if(v && v!==a.type_name){ pendingRenames.push({from:a.type_name, to:v}); renameActorType(a.type_name, v); a.type_name = v; } renderActors(); }
   else if(act==="size"){ const v=Number(b.value); if(v>0) a.size = v; renderActors(); }
+  else if(act==="fparam"){
+    const verb=b.dataset.verb, key=b.dataset.key;
+    let v=Number(b.value); if(key==="substeps") v=Math.round(v);
+    if(!Number.isNaN(v)){
+      let c=(a.capabilities=a.capabilities||[]).find(x=>x.verb===verb);
+      if(!c){ c={verb}; a.capabilities.push(c); }
+      c[key]=v;
+    }
+  }
   else if(act==="mobile"){ a.mobile = b.checked; }
   else if(act==="adhval"){ const v=Number(b.value); if(!Number.isNaN(v)) (a.adhesion=a.adhesion||{})[b.dataset.k]=v; }
   else if(act==="verb"){

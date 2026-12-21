@@ -18,3 +18,17 @@ def test_list_actors_tags_kind():
     by = {s["actor"]: s for s in cat["templates"]}
     assert by["virus"]["kind"] == "field"
     assert by["epithelium"]["kind"] == "cell"   # cell template defaults to "cell"
+
+
+# --- Task 2: Fields subsection + field cards ---
+
+def test_field_verbs_defined_and_in_schema():
+    assert "FIELD_VERBS" in HTML
+    for v in ("diffuses", "decays"):
+        assert f"{v}:" in HTML       # CAP_SCHEMA entry
+
+
+def test_renderActors_branches_on_kind_with_fields_group():
+    assert "fieldCardHtml" in HTML and "cellCardHtml" in HTML   # kind-branched render
+    assert 'a.kind==="field"' in HTML
+    assert 'groupHeader("Cells"' in HTML and 'groupHeader("Fields"' in HTML
