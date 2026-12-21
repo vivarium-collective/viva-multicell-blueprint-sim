@@ -32,3 +32,10 @@ def test_renderActors_branches_on_kind_with_fields_group():
     assert "fieldCardHtml" in HTML and "cellCardHtml" in HTML   # kind-branched render
     assert 'a.kind==="field"' in HTML
     assert 'groupHeader("Cells"' in HTML and 'groupHeader("Fields"' in HTML
+
+
+# --- Task 3: picker groups by kind ---
+
+def test_picker_groups_by_kind():
+    assert "optgroup" in HTML
+    assert 'label="Fields"' in HTML and 'label="Cells"' in HTML

@@ -1589,8 +1589,13 @@ async function actorFetchCatalog(){
   }
   actorCatalog = await r.json();
   const sel = $("#actor-pick");
-  sel.innerHTML = [...(actorCatalog.templates||[]).map(t=>({...t,k:"template"})), ...(actorCatalog.library||[]).map(t=>({...t,k:"library"}))]
-    .map(t=>`<option value="${actorEsc(t.actor)}" data-src="${t.source||t.k}">${actorEsc(t.label||t.actor)} (${t.source||t.k})</option>`).join("");
+  const all = [...(actorCatalog.templates||[]).map(t=>({...t,k:"template"})), ...(actorCatalog.library||[]).map(t=>({...t,k:"library"}))];
+  const opt = t=>`<option value="${actorEsc(t.actor)}" data-src="${t.source||t.k}" data-kind="${actorEsc(t.kind||"cell")}">${actorEsc(t.label||t.actor)} (${t.source||t.k})</option>`;
+  const cellOpts = all.filter(t=>(t.kind||"cell")!=="field").map(opt).join("");
+  const fieldOpts = all.filter(t=>t.kind==="field").map(opt).join("");
+  // Group cell vs field templates so "+ Add" offers a field distinctly from a cell.
+  sel.innerHTML = (cellOpts?`<optgroup label="Cells">${cellOpts}</optgroup>`:"")
+                + (fieldOpts?`<optgroup label="Fields">${fieldOpts}</optgroup>`:"");
 }
 async function actorAdd(){
   $("#actor-diags").innerHTML = "";
