@@ -323,3 +323,18 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
 
     diags.extend(validate_blueprint(bp))
     return CompileResult(bp, diags)
+
+
+def actors_to_composite(actors: list[Actor], environment: dict | None = None,
+                        backend: str = "cpm", options=None) -> "tuple[dict, list]":
+    """actors (cells + fields) -> blueprint -> the full executable process-bigraph composite.
+
+    The single home the Studio and the atlas figures call for "the full correct process
+    bigraph". Reuses the one ``compile()`` path; heavy engine imports are lazy so the
+    import-light surface (plugin.py) stays light. Returns ``(composite_document, diagnostics)``.
+    """
+    result = actors_to_blueprint(actors, environment)
+    from ..compile import compile as _compile          # lazy: engine stack
+    from ..composites.sego import _load_blueprint       # dict -> canonical Blueprint
+    composite = _compile(_load_blueprint(result.blueprint), backend=backend, options=options)
+    return composite, result.diagnostics
