@@ -88,6 +88,14 @@ def _field_verb(actor: Actor, cap: dict, fields: dict, diags: list, idx: int) ->
     fields[name].setdefault(list_key, []).append({"type": actor.type_name, value_key: cap[value_key]})
 
 
+# A `becomes` capability authors a state transition. Its optional ``kind`` selects
+# the rule type: a plain ``transition``, or a density-dependent variant the engine
+# knows (``allee`` = loss when under-dense, ``recovery`` = regrowth when over-dense).
+# These were previously env-preserved rules; carrying them on the actor makes them
+# derive from the cast instead of riding along from the environment.
+_BECOMES_KINDS = ("transition", "allee", "recovery")
+
+
 def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> None:
     path = f"actors/{actor.actor}/capabilities/{idx}"
     missing = [k for k in (("target", "rate_expr") if cap["verb"] == "kills" else ("to", "rate_expr"))
@@ -99,7 +107,12 @@ def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> N
         rules.append({"type": "kill", "killer": actor.type_name, "target": cap["target"],
                       "to": cap.get("to") or "D", "rate_expr": cap["rate_expr"]})
     else:
-        rules.append({"type": "transition", "from": actor.type_name, "to": cap["to"],
+        kind = cap.get("kind", "transition")
+        if kind not in _BECOMES_KINDS:
+            _diag(diags, "error", path,
+                  f"becomes: unknown kind {kind!r} (expected one of {list(_BECOMES_KINDS)})")
+            return
+        rules.append({"type": kind, "from": actor.type_name, "to": cap["to"],
                       "rate_expr": cap["rate_expr"]})
 
 
@@ -257,9 +270,11 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
 
     bp["cell_types"] = cell_types
     bp["adhesion"] = _adhesion_rows(cells, type_names, diags)
-    # Preserve rules the actor model doesn't own (resistance/allee/recovery/…);
-    # regenerate only the kill/transition rules that actor capabilities author.
-    preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in ("kill", "transition")]
+    # Regenerate every rule type the capabilities authored (always kill/transition,
+    # plus any allee/recovery authored via becomes+kind); preserve from the
+    # environment only rule types no actor owns (e.g. resistance, for now).
+    authored_types = {r.get("type") for r in rules} | {"kill", "transition"}
+    preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in authored_types]
     # Reconcile PRESERVED rules (allee/recovery/resistance/…) against the roster: drop
     # one that references a type no actor defines, so deleting a cell type can't leave a
     # dangling preserved rule behind. Generated kill/transition rules come from

@@ -52,11 +52,41 @@ def test_sego_env_exposes_the_assumption_surface():
     actors = blueprint_to_actors(_sego_bp())
     surf = assumption_surface(actors, _sego_bp())
     assert not surf.is_pure
-    # the three non kill/transition rules are flagged as environment-preserved biology
     rule_kinds = {i.path.split(":")[-1] for i in surf.surface if i.path.startswith("rules")}
-    assert {"allee", "recovery", "resistance"} <= rule_kinds, rule_kinds
+    # allee/recovery are now actor-authored (becomes+kind), so they leave the surface;
+    # resistance is a derived scalar with no capability yet, so it remains.
+    assert "resistance" in rule_kinds, rule_kinds
+    assert "allee" not in rule_kinds and "recovery" not in rule_kinds, rule_kinds
     # recruitment economics (systemic_ode) is on the surface too
     assert any(i.path == "systemic_ode" for i in surf.surface)
+
+
+def test_becomes_kind_authors_allee_and_recovery_rule_types():
+    # a `becomes` capability with a density-dependent kind authors that rule type
+    dies = Actor.from_dict({"actor": "epi", "type_name": "H", "size": 25,
+        "capabilities": [{"verb": "becomes", "to": "D", "rate_expr": "0.1", "kind": "allee"}]})
+    heals = Actor.from_dict({"actor": "dead", "type_name": "D", "size": 25,
+        "capabilities": [{"verb": "becomes", "to": "H", "rate_expr": "0.2", "kind": "recovery"}]})
+    bp = actors_to_blueprint([dies, heals], {}).blueprint
+    triples = {(r["type"], r.get("from"), r.get("to")) for r in bp.get("rules") or []}
+    assert ("allee", "H", "D") in triples, triples
+    assert ("recovery", "D", "H") in triples, triples
+
+
+def test_reverse_round_trips_allee_recovery_into_becomes_kind():
+    actors = blueprint_to_actors(_sego_bp())
+    kinds = {(c.get("kind"), a.type_name, c.get("to"))
+             for a in actors for c in (a.capabilities or []) if c.get("verb") == "becomes"}
+    assert ("allee", "H", "D") in kinds, kinds
+    assert ("recovery", "D", "H") in kinds, kinds
+
+
+def test_becomes_without_kind_still_authors_a_plain_transition():
+    a = Actor.from_dict({"actor": "epi", "type_name": "H", "size": 25,
+        "capabilities": [{"verb": "becomes", "to": "I", "rate_expr": "0.3"}]})
+    bp = actors_to_blueprint([a], {}).blueprint
+    triples = {(r["type"], r.get("from"), r.get("to")) for r in bp.get("rules") or []}
+    assert ("transition", "H", "I") in triples, triples
 
 
 def test_reversed_fields_are_actor_derived_not_surface():

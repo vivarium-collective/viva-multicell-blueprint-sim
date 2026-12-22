@@ -56,9 +56,25 @@ Studio can show it. Pure analysis over the *blueprint* (no engine import), so it
 stays on the import-light surface. Tests pin the Sego surface (allee/recovery/
 resistance + systemic_ode) and that a minimal all-actor cast is pure.
 
-## Next stages (priority)
+## Decisions (2026-12-22)
 
-1. Promote preserved rules (allee/recovery/resistance) → actor capability verbs.
+- **Rule capture = faithful relocation.** allee/recovery become `becomes`
+  (transition) capabilities carrying their *exact* `rate_expr` plus a `kind` tag;
+  resistance becomes a new `senses` verb (a per-cell scalar from a field). Move the
+  exact mechanisms onto actors — do not re-derive any biology.
+- **Model globals (b_h, theta, a_rf) = shared composition constants.** The
+  model-wide numeric constants the rate_exprs reference are declared once (like the
+  domain) and tagged `composition`, not an assumption.
+
+## Stages (priority)
+
+1. **Preserved rules → capabilities.**
+   - **2a (done):** allee/recovery → `becomes` + `kind` (compile authors the rule
+     type; reverse round-trips it; provenance derives actor-ownership from the cast).
+     Surface shrinks: on Sego, allee/recovery leave the surface; `resistance` remains.
+   - **2b (next):** `senses` verb → the `resistance` derived scalar. Open question to
+     settle: the resistance rule has no `from`, so **which actor owns the sensor** —
+     every cell (dedup on compile), or a designated epithelial actor?
 2. Adhesion → symmetric port + totality check (so the substrate never invents a J).
 3. Every field is a field-actor (drop env-preserved field defs).
 4. Recruitment: carry price-ODE params + pool geometry on the `recruited` capability.

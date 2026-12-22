@@ -55,13 +55,17 @@ def blueprint_to_actors(blueprint: dict | None) -> list[Actor]:
                 if t in caps:
                     caps[t].append({"verb": verb, "field": fname, value_key: entry.get(value_key)})
 
-    # kill/transition rules -> capabilities (other rule kinds stay in the environment)
+    # kill -> kills; transition/allee/recovery -> becomes (density-dependent kinds
+    # carry a `kind` tag). Other rule kinds (e.g. resistance) stay in the environment.
     for r in bp.get("rules") or []:
         if r.get("type") == "kill" and r.get("killer") in caps:
             caps[r["killer"]].append({"verb": "kills", "target": r.get("target"),
                                       "to": r.get("to"), "rate_expr": r.get("rate_expr")})
-        elif r.get("type") == "transition" and r.get("from") in caps:
-            caps[r["from"]].append({"verb": "becomes", "to": r.get("to"), "rate_expr": r.get("rate_expr")})
+        elif r.get("type") in ("transition", "allee", "recovery") and r.get("from") in caps:
+            cap = {"verb": "becomes", "to": r.get("to"), "rate_expr": r.get("rate_expr")}
+            if r["type"] != "transition":
+                cap["kind"] = r["type"]
+            caps[r["from"]].append(cap)
 
     actors: list[Actor] = []
     for ct in cell_types:

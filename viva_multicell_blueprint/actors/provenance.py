@@ -36,9 +36,20 @@ COMPILE_DEFAULT = "compile_default"
 
 # The classes that count as the model's own (non-actor) assumptions.
 _SURFACE = (ENVIRONMENT, COMPILE_DEFAULT)
-# Rule types an actor capability authors (kills -> kill, becomes -> transition).
-# Every other rule type is preserved from the environment, authored by no actor.
-_ACTOR_RULE_TYPES = ("kill", "transition")
+
+
+def _authored_rule_types(actors: list[Actor]) -> set[str]:
+    """Rule types the cast authors: kills -> kill, becomes -> its kind (transition,
+    allee, recovery). A rule of any other type is preserved from the environment."""
+    types: set[str] = set()
+    for a in actors:
+        for c in a.capabilities or []:
+            verb = (c or {}).get("verb")
+            if verb == "kills":
+                types.add("kill")
+            elif verb == "becomes":
+                types.add((c or {}).get("kind", "transition"))
+    return types
 
 
 @dataclass
@@ -90,6 +101,7 @@ def assumption_surface(actors: list[Actor], environment: dict | None = None) -> 
     env = normalize_to_flat(environment or {})
 
     field_actor_names = {a.type_name for a in actors if getattr(a, "kind", "cell") == "field"}
+    authored_rule_types = _authored_rule_types(actors)
     has_recruit = any((c or {}).get("verb") == "recruited"
                       for a in actors for c in (a.capabilities or []))
 
@@ -102,10 +114,11 @@ def assumption_surface(actors: list[Actor], environment: dict | None = None) -> 
     if bp.get("adhesion"):
         items.append(ProvItem("adhesion", ACTOR, "fused from the actors' adhesion maps"))
 
-    # rules — kill/transition come from capabilities; every other type is env-preserved.
+    # rules — a type the cast authors (kill, transition, allee/recovery via
+    # becomes+kind) is actor-derived; every other type is env-preserved.
     for idx, r in enumerate(bp.get("rules") or []):
         rtype = r.get("type")
-        if rtype in _ACTOR_RULE_TYPES:
+        if rtype in authored_rule_types:
             items.append(ProvItem(f"rules[{idx}]:{rtype}", ACTOR,
                                   "authored by a kills/becomes capability"))
         else:
