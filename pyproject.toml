@@ -1,6 +1,6 @@
 [project]
 name = "viva-multicell-blueprint-sim"
-version = "0.2.5"
+version = "0.2.6"
 description = "Backend-neutral multicellular blueprint simulator (CPM / vertex / center-based / particle / subcellular ODE + Boolean), split out of the viva-multicell-blueprint investigation workspace."
 requires-python = ">=3.12"
 readme = "README.md"
@@ -42,7 +42,7 @@ dependencies = [
     # viva-tellurium  = the RoadRunner ODE bridge (git tag 0.2.4 — load_roadrunner not yet on PyPI).
     "viva-cpm",
     "vivarium-tyssue",
-    "viva-munk",
+    "viva-munk>=0.1.2",
     "pymunk",
     "viva-grammar",
     "viva-tellurium>=0.2.4",
