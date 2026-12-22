@@ -91,10 +91,18 @@ resistance + systemic_ode) and that a minimal all-actor cast is pure.
 > (mechanics). Nothing is the model's own biological assumption. The remaining stages
 > below harden the *general* guarantee (any env, any cast), not the Sego case.
 
-3. Every field is a field-actor (drop env-preserved field defs) — closes the
+3. **Silent invented-biology defaults → diagnostics (done).** The two values the
+   compiler invented when a cast was under-specified now emit a warning (the value
+   still applies, so nothing breaks, but it is visible/auditable — "a missing input
+   is a diagnostic, not a silent default"): a **kill `to`** that falls back to `'D'`
+   (the death target), and a **latent pool `count`** that falls back to 4 (the
+   reserve size). Field `decay=0.0` is *not* flagged — the absence of a decays
+   capability is correctly the absence of a mechanism (provided-mechanisms-only), not
+   an invented one; `dt`/`substeps` are numerical/substrate (stage 5 below).
+4. Every field is a field-actor (drop env-preserved field defs) — closes the
    field-without-a-field-actor gap for an arbitrary env.
-4. Adhesion → symmetric port + totality check (so the substrate never invents a J).
-5. Kill the remaining silent defaults (kill `to`, field dynamics) → required-or-diagnostic.
-6. Make substrate knobs (temperature/tension/seed) explicit substrate config.
+5. Make substrate knobs (temperature/tension/seed, field `dt`/`substeps`) explicit
+   substrate config.
+6. Adhesion → symmetric port + totality check (so the substrate never invents a J).
 
 Each stage shrinks the surface; the `assumption_surface` test is the regression gate.

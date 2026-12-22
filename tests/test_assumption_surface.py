@@ -158,6 +158,43 @@ def test_recruitment_economics_leaves_the_surface_on_sego():
     assert any(i.path == "systemic_ode" and i.provenance == "actor" for i in surf.items)
 
 
+def test_kill_without_to_defaults_to_D_with_a_diagnostic():
+    # a missing kill target is defaulted to 'D' (dead) but SURFACED — not silent
+    killer = Actor.from_dict({"actor": "nk", "type_name": "K", "size": 9,
+        "capabilities": [{"verb": "kills", "target": "I", "rate_expr": "0.4"}]})
+    target = Actor.from_dict({"actor": "inf", "type_name": "I", "size": 25})
+    res = actors_to_blueprint([killer, target], {})
+    kills = [r for r in res.blueprint.get("rules") or [] if r.get("type") == "kill"]
+    assert kills and kills[0]["to"] == "D"
+    assert any(d["severity"] == "warning" and "kills" in d["message"] and "'D'" in d["message"]
+               for d in res.diagnostics), res.diagnostics
+
+
+def test_kill_with_explicit_to_has_no_default_diagnostic():
+    killer = Actor.from_dict({"actor": "nk", "type_name": "K", "size": 9,
+        "capabilities": [{"verb": "kills", "target": "I", "to": "X", "rate_expr": "0.4"}]})
+    tgt = Actor.from_dict({"actor": "inf", "type_name": "I", "size": 25})
+    xx = Actor.from_dict({"actor": "xx", "type_name": "X", "size": 25})
+    res = actors_to_blueprint([killer, tgt, xx], {})
+    assert not any("defaulted to 'D'" in d["message"] for d in res.diagnostics), res.diagnostics
+
+
+def test_recruited_pool_count_default_is_surfaced():
+    rec = Actor.from_dict({"actor": "mac", "type_name": "M", "size": 9,
+        "capabilities": [{"verb": "recruited", "lineage": "macrophage"}]})
+    res = actors_to_blueprint([rec], {})
+    assert any(d["severity"] == "warning" and "latent pool count" in d["message"]
+               for d in res.diagnostics), res.diagnostics
+
+
+def test_recruited_pool_count_explicit_has_no_diagnostic():
+    rec = Actor.from_dict({"actor": "mac", "type_name": "M", "size": 9,
+        "capabilities": [{"verb": "recruited", "lineage": "macrophage",
+                          "latent_pool": {"count": 6, "margin": 2}}]})
+    res = actors_to_blueprint([rec], {})
+    assert not any("latent pool count" in d["message"] for d in res.diagnostics), res.diagnostics
+
+
 def test_becomes_without_kind_still_authors_a_plain_transition():
     a = Actor.from_dict({"actor": "epi", "type_name": "H", "size": 25,
         "capabilities": [{"verb": "becomes", "to": "I", "rate_expr": "0.3"}]})

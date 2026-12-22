@@ -104,8 +104,14 @@ def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> N
         _diag(diags, "error", path, f"{cap['verb']} missing {missing}")
         return
     if cap["verb"] == "kills":
+        to = cap.get("to")
+        if not to:
+            to = "D"
+            _diag(diags, "warning", path,
+                  "kills: target state defaulted to 'D' (dead); declare `to` to make the "
+                  "death target explicit")
         rules.append({"type": "kill", "killer": actor.type_name, "target": cap["target"],
-                      "to": cap.get("to") or "D", "rate_expr": cap["rate_expr"]})
+                      "to": to, "rate_expr": cap["rate_expr"]})
     else:
         kind = cap.get("kind", "transition")
         if kind not in _BECOMES_KINDS:
@@ -173,7 +179,12 @@ def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> N
     # and systemic_ode exactly as authored. Only scaffold when they are absent.
     if imm.get(inflow_key) == actor.type_name:
         return
-    pool = {**_DEFAULT_POOL, **(cap.get("latent_pool") or {})}
+    latent = cap.get("latent_pool") or {}
+    pool = {**_DEFAULT_POOL, **latent}
+    if "count" not in latent:
+        _diag(diags, "warning", path,
+              f"recruited: latent pool count defaulted to {_DEFAULT_POOL['count']}; declare "
+              "latent_pool.count to make the reserve size explicit")
     init = bp.setdefault("initial_state", {})
     blocks = init.setdefault("extra_blocks", [])
     try:
