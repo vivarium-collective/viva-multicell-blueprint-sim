@@ -1,0 +1,164 @@
+"""Provenance audit for the actor→blueprint compile.
+
+The final model must be a **pure function of the actors and how they are
+composed** — nothing in it may be an assumption of its own. This module makes that
+checkable: :func:`assumption_surface` compiles a cast and classifies every section
+of the resulting blueprint by where it came from.
+
+Provenance classes:
+
+* ``actor``          — derived from an actor's capability / field / adhesion.
+* ``composition``    — ``domain`` + ``initial_state``: the world the actors are
+                       placed under ("how they're composed"). Not an assumption.
+* ``substrate``      — the mechanics backend's installed form. Irreducibly shared.
+* ``environment``    — biological dynamics **preserved from the env blueprint**,
+                       authored by no actor. **On the assumption surface.**
+* ``compile_default``— values **injected by the compiler** (``DEFAULT_PRICE_ODE``,
+                       ``_DEFAULT_POOL``…). **On the assumption surface.**
+
+The *assumption surface* is the ``environment`` + ``compile_default`` items; the
+model is *pure* iff that surface is empty. Pure blueprint-level analysis (no engine
+import), so it stays on the import-light surface the Studio plugin relies on.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ..blueprint.v2 import normalize_to_flat
+from .compile import actors_to_blueprint
+from .model import Actor
+
+ACTOR = "actor"
+COMPOSITION = "composition"
+SUBSTRATE = "substrate"
+ENVIRONMENT = "environment"
+COMPILE_DEFAULT = "compile_default"
+
+# The classes that count as the model's own (non-actor) assumptions.
+_SURFACE = (ENVIRONMENT, COMPILE_DEFAULT)
+# Rule types an actor capability authors (kills -> kill, becomes -> transition).
+# Every other rule type is preserved from the environment, authored by no actor.
+_ACTOR_RULE_TYPES = ("kill", "transition")
+
+
+@dataclass
+class ProvItem:
+    """One section of the compiled blueprint and where it came from."""
+    path: str                 # e.g. "rules[2]:allee", "fields/virus", "systemic_ode"
+    provenance: str           # one of the class constants above
+    detail: str = ""
+
+
+@dataclass
+class AssumptionSurface:
+    items: list[ProvItem]
+    diagnostics: list[dict] = field(default_factory=list)
+
+    @property
+    def surface(self) -> list[ProvItem]:
+        """The items that are the model's own assumptions (not actor-derived)."""
+        return [i for i in self.items if i.provenance in _SURFACE]
+
+    @property
+    def is_pure(self) -> bool:
+        """True iff every emitted value traces to an actor, the composition, or the
+        substrate — i.e. the assumption surface is empty."""
+        return not self.surface
+
+    def by_provenance(self) -> dict[str, list[ProvItem]]:
+        out: dict[str, list[ProvItem]] = {}
+        for i in self.items:
+            out.setdefault(i.provenance, []).append(i)
+        return out
+
+    def to_diagnostics(self) -> list[dict]:
+        """The surface, in the compiler's ``{severity, path, message}`` diagnostic
+        shape, so the Studio / compile pipeline can surface it. ``compile_default``
+        (the compiler invented a value) is a warning; ``environment`` (a value rode
+        along from the env) is info."""
+        sev = {ENVIRONMENT: "info", COMPILE_DEFAULT: "warning"}
+        return [{"severity": sev.get(i.provenance, "info"), "path": i.path,
+                 "message": f"assumption surface ({i.provenance}): {i.detail}"}
+                for i in self.surface]
+
+
+def assumption_surface(actors: list[Actor], environment: dict | None = None) -> AssumptionSurface:
+    """Compile ``actors`` against ``environment`` and classify every section of the
+    resulting blueprint by provenance. See the module docstring for the classes."""
+    result = actors_to_blueprint(actors, environment)
+    bp = result.blueprint
+    env = normalize_to_flat(environment or {})
+
+    field_actor_names = {a.type_name for a in actors if getattr(a, "kind", "cell") == "field"}
+    has_recruit = any((c or {}).get("verb") == "recruited"
+                      for a in actors for c in (a.capabilities or []))
+
+    items: list[ProvItem] = []
+
+    # cell_types + adhesion — always actor-derived (replaced on every compile).
+    for ct in bp.get("cell_types") or []:
+        items.append(ProvItem(f"cell_types/{ct.get('name')}", ACTOR,
+                              "cell type + target size from the actor"))
+    if bp.get("adhesion"):
+        items.append(ProvItem("adhesion", ACTOR, "fused from the actors' adhesion maps"))
+
+    # rules — kill/transition come from capabilities; every other type is env-preserved.
+    for idx, r in enumerate(bp.get("rules") or []):
+        rtype = r.get("type")
+        if rtype in _ACTOR_RULE_TYPES:
+            items.append(ProvItem(f"rules[{idx}]:{rtype}", ACTOR,
+                                  "authored by a kills/becomes capability"))
+        else:
+            items.append(ProvItem(f"rules[{idx}]:{rtype}", ENVIRONMENT,
+                                  f"'{rtype}' dynamics preserved from the environment — "
+                                  "no actor capability authors it"))
+
+    # fields — actor-derived iff a field-actor authors the field's PDE; otherwise the
+    # field's existence + PDE params are preserved from the environment.
+    for f in bp.get("fields") or []:
+        name = f.get("name")
+        if name in field_actor_names:
+            items.append(ProvItem(f"fields/{name}", ACTOR,
+                                  "PDE (D/decay/dynamics) authored by a field-actor"))
+        else:
+            items.append(ProvItem(f"fields/{name}", ENVIRONMENT,
+                                  "field PDE preserved from the environment — "
+                                  "no field-actor authors it"))
+
+    # systemic_ode — recruitment economics. Preserved from the env, or injected by
+    # the compiler as DEFAULT_PRICE_ODE when the env has none but an actor recruits.
+    if bp.get("systemic_ode"):
+        if env.get("systemic_ode"):
+            items.append(ProvItem("systemic_ode", ENVIRONMENT,
+                                  "recruitment economics preserved from the environment"))
+        else:
+            items.append(ProvItem("systemic_ode", COMPILE_DEFAULT,
+                                  "price_ode params injected by compile (DEFAULT_PRICE_ODE)"))
+
+    # immune — a '<lineage>_inflow' matching a recruited capability is actor-scaffolded;
+    # any other immune wiring is preserved from the environment.
+    imm = bp.get("immune")
+    types = imm.get("types") if isinstance(imm, dict) else None
+    if isinstance(types, dict):
+        for key in types:
+            if isinstance(key, str) and key.endswith("_inflow") and has_recruit:
+                items.append(ProvItem(f"immune/types/{key}", ACTOR,
+                                      "recruitment inflow scaffolded by a 'recruited' capability"))
+            else:
+                items.append(ProvItem(f"immune/types/{key}", ENVIRONMENT,
+                                      "immune wiring preserved from the environment"))
+
+    # composition — the world the actors are placed under (legitimate, not an assumption).
+    if bp.get("domain"):
+        items.append(ProvItem("domain", COMPOSITION,
+                              "the shared world the actors are placed under"))
+    if bp.get("initial_state"):
+        items.append(ProvItem("initial_state", COMPOSITION,
+                              "where the actors are placed (the composition)"))
+
+    # substrate — the installed mechanics backend form.
+    if bp.get("mechanics_mapping") or bp.get("mechanics"):
+        items.append(ProvItem("mechanics", SUBSTRATE,
+                              "the installed mechanics substrate (backend form)"))
+
+    return AssumptionSurface(items=items, diagnostics=result.diagnostics)

@@ -1,0 +1,68 @@
+# Actor provenance audit — the "no own assumptions" invariant
+
+**Status:** in progress · **Date:** 2026-12-22 · **Repo:** viva-multicell-blueprint-sim
+**Branch:** `feat/actor-provenance-audit`
+
+## Intent
+
+The final executable composite must be a **pure function of the actors and how
+they are composed** — nothing in it should be an assumption of its own. Today it
+is not: `actors/compile.py` (docstring, lines 2-6) states that `domain`, field
+definitions, `initial_state`, mechanics and `systemic_ode` are **preserved from
+the environment**, while only `cell_types`, `adhesion`, kill/transition `rules`
+and field couplings are **derived from the actors**. So biological dynamics ride
+along from the environment blueprint (and a few are injected as compile-time
+defaults) without tracing to any actor.
+
+This feature makes the gap **visible and checkable** before we close it, by
+classifying every piece of the compiled model by where it came from.
+
+## The invariant
+
+> The composite = C(actors, composition) is a total, pure function. Every emitted
+> value traces to (a) an **actor** capability/field, (b) a **composition**/placement
+> fact, or (c) a named **substrate** the backend installs. No compile step invents
+> biology; a missing input is a diagnostic, not a silent default.
+
+## Provenance taxonomy
+
+Every section of the compiled blueprint is one of:
+
+| class | meaning | counts as an assumption? |
+|---|---|---|
+| `actor` | derived from an actor's capability / field / adhesion | no |
+| `composition` | `domain` + `initial_state` — the world the actors are placed under | no (this is "how they're composed") |
+| `substrate` | the mechanics backend's form (the installed substrate) | no (irreducibly shared) |
+| `environment` | biological dynamics **preserved from the env blueprint**, authored by no actor | **yes — the surface** |
+| `compile_default` | values **injected by the compiler** (e.g. `DEFAULT_PRICE_ODE`, `_DEFAULT_POOL`) | **yes — the surface** |
+
+The **assumption surface** = the `environment` + `compile_default` items. The model
+is *pure* iff that surface is empty.
+
+## What's on the surface today (measured against Sego)
+
+- **Preserved rules**: `allee`, `recovery`, `resistance` (every rule whose type is
+  not `kill`/`transition`; `compile.py:262`). The largest chunk.
+- **Env-preserved fields**: a field with no `kind=field` actor keeps its env PDE.
+- **Recruitment economics**: `systemic_ode` (preserved, or the injected
+  `DEFAULT_PRICE_ODE`) + `_DEFAULT_POOL` pool geometry.
+
+## This PR (stage 1)
+
+`actors/provenance.py :: assumption_surface(actors, environment) -> AssumptionSurface`
+— compiles the actors and classifies every section, exposing `.surface` and
+`.is_pure`, plus `to_diagnostics()` in the compiler's diagnostic shape so the
+Studio can show it. Pure analysis over the *blueprint* (no engine import), so it
+stays on the import-light surface. Tests pin the Sego surface (allee/recovery/
+resistance + systemic_ode) and that a minimal all-actor cast is pure.
+
+## Next stages (priority)
+
+1. Promote preserved rules (allee/recovery/resistance) → actor capability verbs.
+2. Adhesion → symmetric port + totality check (so the substrate never invents a J).
+3. Every field is a field-actor (drop env-preserved field defs).
+4. Recruitment: carry price-ODE params + pool geometry on the `recruited` capability.
+5. Kill the remaining silent defaults (kill `to`, field dynamics) → required-or-diagnostic.
+6. Make substrate knobs (temperature/tension/seed) explicit substrate config.
+
+Each stage shrinks the surface; the `assumption_surface` test is the regression gate.
