@@ -342,3 +342,25 @@ def test_munk_runs_through_composite_and_moves():
     assert disp > 0.5, f"composite munk run did not move the cohort (disp {disp:.3f})"
     for k in ids:
         assert np.all(np.isfinite(np.array(f1["positions"][k], dtype=float)))
+
+
+def test_munk_mechanics_seed_makes_a_run_reproducible():
+    """The same ``mechanics_seed`` gives the same positions in separate backends, a different seed does not, and
+    the process-global ``random`` (which another component in the same Python may reseed or draw from) does not
+    matter. This needs viva-munk >= 0.1.1: before it, the engine's jitter came from the global ``random``."""
+    import random
+
+    def run(seed, disturb=False):
+        b = _make(_epithelial_sheet(), domain={"extent_um": [50.0, 50.0]}, adhesion=_SEGO_EPI_ADHESION,
+                  backend_params={"substeps": 10, "mechanics_seed": seed})
+        out = None
+        for _ in range(8):
+            if disturb:
+                random.seed(random.random())
+                random.gauss(0.0, 1.0)
+            out = b.update({}, 1.0)
+        return {k: tuple(v) for k, v in out["positions"].items()}
+
+    assert run(5) == run(5)
+    assert run(5) == run(5, disturb=True)
+    assert run(5) != run(6)

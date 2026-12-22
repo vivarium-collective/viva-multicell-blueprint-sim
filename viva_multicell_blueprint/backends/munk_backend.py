@@ -154,12 +154,14 @@ class MunkBackend(MechanicsBackend):
         # strengths stay dose-dependent.
         self._chemo_gain = float(bp.get("chemotaxis_gain", 0.08))
 
-        # Deterministic jitter: seed the engine's global RNG from the run's
-        # mechanics seed so replicate runs differ in draws, not in determinism.
+        # Deterministic jitter: the run's mechanics seed seeds this backend's own RNG and the
+        # engine's (PymunkProcess ``seed``, viva-munk >= 0.1.1; an older engine ignores the key and
+        # draws from the global ``random``), so replicate runs differ in draws, not in determinism.
         seed = bp.get("mechanics_seed")
+        seed = int(seed) if seed is not None else None
         # Per-instance RNG (NOT the process-global ``random``): several MunkBackends in one
         # process (all-engines run, sweeps) must not interleave/re-seed each other's draws.
-        self._rng = np.random.default_rng(int(seed) if seed is not None else None)
+        self._rng = np.random.default_rng(seed)
 
         cells = config.get("initial_state") or []
         self._all_ids = [str(c["id"]) for c in cells]
@@ -198,6 +200,7 @@ class MunkBackend(MechanicsBackend):
                 "friction": float(bp.get("friction", 0.8)),
                 "elasticity": float(bp.get("elasticity", 0.0)),
                 "wall_thickness": float(bp.get("wall_thickness", 5.0)),
+                "seed": seed,
             },
             core=self._munk_core,
         )
