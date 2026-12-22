@@ -53,11 +53,10 @@ def test_sego_env_exposes_the_assumption_surface():
     surf = assumption_surface(actors, _sego_bp())
     assert not surf.is_pure
     rule_kinds = {i.path.split(":")[-1] for i in surf.surface if i.path.startswith("rules")}
-    # allee/recovery are now actor-authored (becomes+kind), so they leave the surface;
-    # resistance is a derived scalar with no capability yet, so it remains.
-    assert "resistance" in rule_kinds, rule_kinds
-    assert "allee" not in rule_kinds and "recovery" not in rule_kinds, rule_kinds
-    # recruitment economics (systemic_ode) is on the surface too
+    # all rule dynamics now derive from the cast: kill/transition via caps,
+    # allee/recovery via becomes+kind, resistance via senses -> none on the surface.
+    assert not rule_kinds, rule_kinds
+    # recruitment economics (systemic_ode) is what remains on the surface
     assert any(i.path == "systemic_ode" for i in surf.surface)
 
 
@@ -79,6 +78,38 @@ def test_reverse_round_trips_allee_recovery_into_becomes_kind():
              for a in actors for c in (a.capabilities or []) if c.get("verb") == "becomes"}
     assert ("allee", "H", "D") in kinds, kinds
     assert ("recovery", "D", "H") in kinds, kinds
+
+
+def test_senses_authors_a_single_deduped_resistance_rule():
+    # every cell senses the same scalar; compile dedups into ONE resistance rule
+    cells = [Actor.from_dict({"actor": f"c{n}", "type_name": n, "size": 25,
+        "capabilities": [{"verb": "senses", "scalar": "resist",
+                          "rate_expr": "hill(field['ifn'], 0.5)"}]})
+        for n in ("H", "I", "D")]
+    bp = actors_to_blueprint(cells, {}).blueprint
+    res = [r for r in bp.get("rules") or [] if r.get("type") == "resistance"]
+    assert len(res) == 1, res
+    assert res[0]["scalar"] == "resist"
+
+
+def test_senses_scalar_conflict_is_a_diagnostic():
+    # two cells define the same scalar two different ways -> compile error, not a silent pick
+    a = Actor.from_dict({"actor": "a", "type_name": "H", "size": 25,
+        "capabilities": [{"verb": "senses", "scalar": "resist", "rate_expr": "hill(field['ifn'], 0.5)"}]})
+    b = Actor.from_dict({"actor": "b", "type_name": "I", "size": 25,
+        "capabilities": [{"verb": "senses", "scalar": "resist", "rate_expr": "hill(field['ifn'], 0.9)"}]})
+    res = actors_to_blueprint([a, b], {})
+    assert any(d["severity"] == "error" and "resist" in d["message"] for d in res.diagnostics), \
+        res.diagnostics
+
+
+def test_reverse_round_trips_resistance_into_senses_on_every_cell():
+    actors = blueprint_to_actors(_sego_bp())
+    cells = [a for a in actors if getattr(a, "kind", "cell") != "field"]
+    assert cells
+    for a in cells:
+        scalars = {c.get("scalar") for c in (a.capabilities or []) if c.get("verb") == "senses"}
+        assert "resist" in scalars, (a.type_name, a.capabilities)
 
 
 def test_becomes_without_kind_still_authors_a_plain_transition():

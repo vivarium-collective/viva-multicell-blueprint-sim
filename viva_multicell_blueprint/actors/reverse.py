@@ -67,6 +67,14 @@ def blueprint_to_actors(blueprint: dict | None) -> list[Actor]:
                 cap["kind"] = r["type"]
             caps[r["from"]].append(cap)
 
+    # resistance rules compute a per-cell scalar for every cell (no `from`): give every
+    # cell the `senses` capability; compile dedups the identical ones into one rule.
+    for r in bp.get("rules") or []:
+        if r.get("type") == "resistance" and r.get("scalar"):
+            for n in caps:
+                caps[n].append({"verb": "senses", "scalar": r["scalar"],
+                                "rate_expr": r.get("rate_expr")})
+
     actors: list[Actor] = []
     for ct in cell_types:
         n = ct["name"]

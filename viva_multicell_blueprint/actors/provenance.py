@@ -49,6 +49,8 @@ def _authored_rule_types(actors: list[Actor]) -> set[str]:
                 types.add("kill")
             elif verb == "becomes":
                 types.add((c or {}).get("kind", "transition"))
+            elif verb == "senses":
+                types.add("resistance")
     return types
 
 

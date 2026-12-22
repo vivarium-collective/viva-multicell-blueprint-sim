@@ -72,9 +72,12 @@ resistance + systemic_ode) and that a minimal all-actor cast is pure.
    - **2a (done):** allee/recovery → `becomes` + `kind` (compile authors the rule
      type; reverse round-trips it; provenance derives actor-ownership from the cast).
      Surface shrinks: on Sego, allee/recovery leave the surface; `resistance` remains.
-   - **2b (next):** `senses` verb → the `resistance` derived scalar. Open question to
-     settle: the resistance rule has no `from`, so **which actor owns the sensor** —
-     every cell (dedup on compile), or a designated epithelial actor?
+   - **2b (done):** `senses` verb → the `resistance` derived scalar. Decided: **every
+     cell senses it**; compile dedups the identical capabilities into one resistance
+     rule, and two definitions of one scalar are a compile error (never a silent pick).
+     Reverse gives every cell the `senses` capability; provenance derives it from the
+     cast. After 2a+2b the Sego **rule** surface is empty — every rule (kill,
+     transition, allee, recovery, resistance) derives from the actors.
 2. Adhesion → symmetric port + totality check (so the substrate never invents a J).
 3. Every field is a field-actor (drop env-preserved field defs).
 4. Recruitment: carry price-ODE params + pool geometry on the `recruited` capability.

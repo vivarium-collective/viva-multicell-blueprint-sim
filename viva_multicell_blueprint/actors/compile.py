@@ -116,6 +116,30 @@ def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> N
                       "rate_expr": cap["rate_expr"]})
 
 
+def _senses_verb(actor: Actor, cap: dict, senses: dict, diags: list, idx: int) -> None:
+    """A `senses` capability computes a per-cell scalar from fields (a 'resistance'
+    rule: ``{scalar, rate_expr}``, no from/to). Every cell carries it; identical
+    capabilities dedup into one rule, while two definitions of the same scalar are a
+    conflict (an error), never a silent pick."""
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    missing = [k for k in ("scalar", "rate_expr") if k not in cap]
+    if missing:
+        _diag(diags, "error", path, f"senses missing {missing}")
+        return
+    scalar, rate_expr = cap["scalar"], cap["rate_expr"]
+    prior = senses.get(scalar, "__absent__")
+    if prior == "__absent__":
+        senses[scalar] = {"rate_expr": rate_expr, "path": path}
+    elif prior is None:
+        return  # already conflicted and dropped
+    elif prior["rate_expr"] != rate_expr:
+        _diag(diags, "error", path,
+              f"senses: scalar {scalar!r} defined two ways ({prior['rate_expr']!r} at "
+              f"{prior['path']} vs {rate_expr!r}); dropped")
+        senses[scalar] = None
+    # identical duplicate -> dedup, nothing to do
+
+
 def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> None:
     path = f"actors/{actor.actor}/capabilities/{idx}"
     lineage = cap.get("lineage")
@@ -252,6 +276,7 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         _field_actor(a, fields, diags)   # last-wins: a later duplicate overwrites
 
     cell_types, rules = [], []
+    senses: dict[str, dict | None] = {}
     for a in cells:
         ct = {"name": a.type_name, "target_size": a.size}
         if a.mobile is not None:
@@ -263,16 +288,25 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
                 _field_verb(a, cap, fields, diags, i)
             elif verb in ("kills", "becomes"):
                 _rule_verb(a, cap, rules, diags, i)
+            elif verb == "senses":
+                _senses_verb(a, cap, senses, diags, i)
             elif verb == "recruited":
                 _recruit_verb(a, cap, bp, diags, i)
             else:
                 _diag(diags, "error", f"actors/{a.actor}/capabilities/{i}", f"unknown verb {verb!r}")
 
+    # Emit one 'resistance' rule per sensed scalar (deduped across cells); lead the
+    # generated block with them so per-cell scalars are defined before the rate_exprs
+    # (allee/recovery) that read them — matching the authored-blueprint ordering.
+    resistance_rules = [{"type": "resistance", "scalar": s, "rate_expr": v["rate_expr"]}
+                        for s, v in senses.items() if v is not None]
+    rules = resistance_rules + rules
+
     bp["cell_types"] = cell_types
     bp["adhesion"] = _adhesion_rows(cells, type_names, diags)
     # Regenerate every rule type the capabilities authored (always kill/transition,
-    # plus any allee/recovery authored via becomes+kind); preserve from the
-    # environment only rule types no actor owns (e.g. resistance, for now).
+    # plus allee/recovery via becomes+kind and resistance via senses); preserve from
+    # the environment only rule types no actor owns.
     authored_types = {r.get("type") for r in rules} | {"kill", "transition"}
     preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in authored_types]
     # Reconcile PRESERVED rules (allee/recovery/resistance/…) against the roster: drop
