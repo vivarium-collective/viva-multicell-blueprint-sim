@@ -12,6 +12,8 @@ in the environment and is preserved by Compile.
 """
 from __future__ import annotations
 
+import copy
+
 from ..blueprint.v2 import normalize_to_flat
 from .compile import LINEAGES, _FIELD_VERBS
 from .model import Actor
@@ -75,12 +77,19 @@ def blueprint_to_actors(blueprint: dict | None) -> list[Actor]:
                 caps[n].append({"verb": "senses", "scalar": r["scalar"],
                                 "rate_expr": r.get("rate_expr")})
 
+    # The single shared systemic_ode is lifted onto every recruited capability as
+    # price_ode, so recruitment economics round-trips from the actors (compile dedups).
+    sys_ode = bp.get("systemic_ode")
+
     actors: list[Actor] = []
     for ct in cell_types:
         n = ct["name"]
         cap_list = list(caps[n])
         if n in recruited:
-            cap_list.append({"verb": "recruited", "lineage": recruited[n]})
+            cap = {"verb": "recruited", "lineage": recruited[n]}
+            if isinstance(sys_ode, dict):
+                cap["price_ode"] = copy.deepcopy(sys_ode)
+            cap_list.append(cap)
         actors.append(Actor(
             actor=_slug(n), type_name=n, size=ct.get("target_size"), label=n,
             mobile=ct.get("mobile"),

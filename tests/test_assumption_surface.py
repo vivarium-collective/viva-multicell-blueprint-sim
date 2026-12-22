@@ -48,16 +48,15 @@ def test_minimal_all_actor_cast_is_pure():
     assert surf.is_pure, [(i.path, i.detail) for i in surf.surface]
 
 
-def test_sego_env_exposes_the_assumption_surface():
+def test_sego_compiled_model_fully_derives_from_actors_and_composition():
+    # after relocating the rules (allee/recovery via becomes+kind, resistance via
+    # senses) and the recruitment economics (systemic_ode via price_ode), the Sego
+    # cast + its composition fully determine the model: the assumption surface is empty.
     actors = blueprint_to_actors(_sego_bp())
     surf = assumption_surface(actors, _sego_bp())
-    assert not surf.is_pure
-    rule_kinds = {i.path.split(":")[-1] for i in surf.surface if i.path.startswith("rules")}
-    # all rule dynamics now derive from the cast: kill/transition via caps,
-    # allee/recovery via becomes+kind, resistance via senses -> none on the surface.
-    assert not rule_kinds, rule_kinds
-    # recruitment economics (systemic_ode) is what remains on the surface
-    assert any(i.path == "systemic_ode" for i in surf.surface)
+    assert surf.is_pure, [(i.path, i.provenance, i.detail) for i in surf.surface]
+    provs = {i.provenance for i in surf.items}
+    assert "actor" in provs and provs <= {"actor", "composition", "substrate"}, provs
 
 
 def test_becomes_kind_authors_allee_and_recovery_rule_types():
@@ -110,6 +109,53 @@ def test_reverse_round_trips_resistance_into_senses_on_every_cell():
     for a in cells:
         scalars = {c.get("scalar") for c in (a.capabilities or []) if c.get("verb") == "senses"}
         assert "resist" in scalars, (a.type_name, a.capabilities)
+
+
+def test_recruited_price_ode_authors_systemic_ode():
+    # a `recruited` capability that carries price_ode authors systemic_ode from the
+    # actor — no DEFAULT_PRICE_ODE injection.
+    po = {"model_ref": "price2015", "params": {"k": 1.0}}
+    a = Actor.from_dict({"actor": "mac", "type_name": "M", "size": 9,
+        "capabilities": [{"verb": "recruited", "lineage": "macrophage", "price_ode": po}]})
+    res = actors_to_blueprint([a], {})
+    assert res.blueprint.get("systemic_ode") == po
+    assert not any("default price_ode" in d["message"] for d in res.diagnostics), res.diagnostics
+
+
+def test_recruited_price_ode_dedups_and_conflicts():
+    po = {"model_ref": "price2015", "params": {"k": 1.0}}
+    m = Actor.from_dict({"actor": "mac", "type_name": "M", "size": 9,
+        "capabilities": [{"verb": "recruited", "lineage": "macrophage", "price_ode": po}]})
+    k = Actor.from_dict({"actor": "nk", "type_name": "K", "size": 9,
+        "capabilities": [{"verb": "recruited", "lineage": "nk", "price_ode": po}]})
+    # all recruited actors share one systemic_ode: identical price_ode dedups cleanly
+    res = actors_to_blueprint([m, k], {})
+    assert res.blueprint.get("systemic_ode") == po
+    assert not [d for d in res.diagnostics if "price_ode" in d["message"]], res.diagnostics
+    # conflicting price_ode is an error, not a silent pick
+    k2 = Actor.from_dict({"actor": "nk", "type_name": "K", "size": 9,
+        "capabilities": [{"verb": "recruited", "lineage": "nk",
+                          "price_ode": {"model_ref": "price2015", "params": {"k": 2.0}}}]})
+    res2 = actors_to_blueprint([m, k2], {})
+    assert any(d["severity"] == "error" and "price_ode" in d["message"] for d in res2.diagnostics), \
+        res2.diagnostics
+
+
+def test_reverse_lifts_systemic_ode_onto_recruited_capabilities():
+    actors = blueprint_to_actors(_sego_bp())
+    recruited = [c for a in actors for c in (a.capabilities or []) if c.get("verb") == "recruited"]
+    assert recruited
+    assert all(isinstance(c.get("price_ode"), dict) and c["price_ode"].get("params")
+               for c in recruited), recruited
+
+
+def test_recruitment_economics_leaves_the_surface_on_sego():
+    actors = blueprint_to_actors(_sego_bp())
+    surf = assumption_surface(actors, _sego_bp())
+    # systemic_ode now derives from the recruited capabilities' price_ode
+    assert not any(i.path == "systemic_ode" and i.provenance != "actor" for i in surf.items), \
+        [(i.path, i.provenance) for i in surf.items if i.path == "systemic_ode"]
+    assert any(i.path == "systemic_ode" and i.provenance == "actor" for i in surf.items)
 
 
 def test_becomes_without_kind_still_authors_a_plain_transition():

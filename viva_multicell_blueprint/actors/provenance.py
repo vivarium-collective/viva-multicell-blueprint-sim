@@ -140,10 +140,16 @@ def assumption_surface(actors: list[Actor], environment: dict | None = None) -> 
                                   "field PDE preserved from the environment — "
                                   "no field-actor authors it"))
 
-    # systemic_ode — recruitment economics. Preserved from the env, or injected by
-    # the compiler as DEFAULT_PRICE_ODE when the env has none but an actor recruits.
+    # systemic_ode — recruitment economics. Actor-derived when a recruited capability
+    # carries price_ode; else preserved from the env, or injected by the compiler as
+    # DEFAULT_PRICE_ODE when the env has none but an actor recruits.
+    cast_price_ode = any((c or {}).get("verb") == "recruited" and (c or {}).get("price_ode")
+                         for a in actors for c in (a.capabilities or []))
     if bp.get("systemic_ode"):
-        if env.get("systemic_ode"):
+        if cast_price_ode:
+            items.append(ProvItem("systemic_ode", ACTOR,
+                                  "recruitment economics authored by a recruited capability's price_ode"))
+        elif env.get("systemic_ode"):
             items.append(ProvItem("systemic_ode", ENVIRONMENT,
                                   "recruitment economics preserved from the environment"))
         else:

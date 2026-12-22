@@ -78,9 +78,22 @@ resistance + systemic_ode) and that a minimal all-actor cast is pure.
      Reverse gives every cell the `senses` capability; provenance derives it from the
      cast. After 2a+2b the Sego **rule** surface is empty — every rule (kill,
      transition, allee, recovery, resistance) derives from the actors.
-2. Adhesion → symmetric port + totality check (so the substrate never invents a J).
-3. Every field is a field-actor (drop env-preserved field defs).
-4. Recruitment: carry price-ODE params + pool geometry on the `recruited` capability.
+2. **Recruitment economics (done).** The single shared `systemic_ode` is carried on
+   the `recruited` capability as `price_ode` (the whole document: model_ref +
+   coupling + params). Compile authors systemic_ode from it before the main loop (so
+   the DEFAULT_PRICE_ODE injection is skipped); identical declarations dedup across
+   the recruited cast and a genuine disagreement is a compile error. Reverse lifts the
+   env's systemic_ode onto every recruited capability.
+
+> **Milestone (2026-12-22).** With stages 1 + 2a + 2b + recruitment, the **Sego
+> compiled model is fully pure** — `assumption_surface(...).is_pure` is `True`: every
+> emitted value is `actor` (25), `composition` (domain, initial_state) or `substrate`
+> (mechanics). Nothing is the model's own biological assumption. The remaining stages
+> below harden the *general* guarantee (any env, any cast), not the Sego case.
+
+3. Every field is a field-actor (drop env-preserved field defs) — closes the
+   field-without-a-field-actor gap for an arbitrary env.
+4. Adhesion → symmetric port + totality check (so the substrate never invents a J).
 5. Kill the remaining silent defaults (kill `to`, field dynamics) → required-or-diagnostic.
 6. Make substrate knobs (temperature/tension/seed) explicit substrate config.
 

@@ -140,6 +140,25 @@ def _senses_verb(actor: Actor, cap: dict, senses: dict, diags: list, idx: int) -
     # identical duplicate -> dedup, nothing to do
 
 
+def _recruit_price_ode(actor: Actor, cap: dict, acc: dict, diags: list, idx: int) -> None:
+    """Collect an actor-authored systemic ``price_ode`` from a `recruited` capability.
+    All recruited actors share one systemic_ode, so identical declarations dedup and a
+    genuine disagreement is an error — never a silent pick."""
+    po = cap.get("price_ode")
+    if not po:
+        return
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    if not isinstance(po, dict):
+        _diag(diags, "error", path, "recruited: price_ode must be a mapping")
+        return
+    if acc["value"] is None:
+        acc["value"], acc["path"] = po, path
+    elif acc["value"] != po:
+        _diag(diags, "error", path,
+              f"recruited: price_ode declared two ways (vs {acc['path']}); dropped")
+        acc["conflict"] = True
+
+
 def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> None:
     path = f"actors/{actor.actor}/capabilities/{idx}"
     lineage = cap.get("lineage")
@@ -274,6 +293,17 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
                   f"duplicate field type_name {a.type_name!r}")
         authored_fields.add(a.type_name)
         _field_actor(a, fields, diags)   # last-wins: a later duplicate overwrites
+
+    # Author the shared systemic_ode from the recruited capabilities' price_ode BEFORE
+    # the main loop, so recruitment economics derives from the actors and _recruit_verb
+    # sees systemic_ode already present (and skips the DEFAULT_PRICE_ODE injection).
+    price_ode_acc: dict = {"value": None, "path": None, "conflict": False}
+    for a in cells:
+        for i, cap in enumerate(a.capabilities):
+            if cap.get("verb") == "recruited":
+                _recruit_price_ode(a, cap, price_ode_acc, diags, i)
+    if price_ode_acc["value"] is not None and not price_ode_acc["conflict"]:
+        bp["systemic_ode"] = copy.deepcopy(price_ode_acc["value"])
 
     cell_types, rules = [], []
     senses: dict[str, dict | None] = {}
