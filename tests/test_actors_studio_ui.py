@@ -93,3 +93,35 @@ def test_studio_has_five_stage_spine_and_preserves_controls():
     assert 'id="subcells"' in html
     assert 'id="bp"' in html
     assert "_specForRun" in html
+
+
+def test_studio_formal_framing_place_link_install():
+    html = STATIC.read_text()
+    # the spine is relabeled around the formal model: capabilities are open ports,
+    # the actors are placed, then the ports are linked and processes installed.
+    assert " Place <span" in html                 # stage 2 header renamed to Place
+    assert "Link + install" in html               # stage 3 header renamed
+    assert ">Place &#8595;" in html               # the actor "Place down" button (was "Compile down")
+    assert "Link + install → executable composite" in html   # the composite button, reframed
+    # the header pipeline flow bar
+    assert 'class="flowbar"' in html
+    # capabilities presented as declared-but-unwired open ports on every card
+    assert "open port" in html
+    assert "function portChips(" in html
+    assert 'class="ports"' in html or "class=\\\"ports\\\"" in html
+
+
+def test_studio_link_view_derived_and_fusion_annotated():
+    html = STATIC.read_text()
+    # a stage-3 link graph, derived client-side from the roster's capabilities
+    assert 'id="link-view"' in html
+    assert "function linkGraph(" in html
+    assert "function renderLinkView(" in html
+    # it is kept in sync with the roster (called from renderActors)
+    assert "renderLinkView();" in html
+    # each link group is annotated with the process it installs (the fusion story)
+    assert "FieldProcess" in html and "RulesProcess" in html
+    assert "irreducibly shared" in html            # the one mechanics substrate
+    # the derivation covers the coupling verbs
+    for verb in ("secretes", "consumes", "chemotaxis", "kills", "becomes", "recruited"):
+        assert verb in html, verb

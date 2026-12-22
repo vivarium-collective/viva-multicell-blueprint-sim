@@ -110,6 +110,28 @@
   table.kv td:first-child{color:var(--muted);white-space:nowrap;width:1%;font-family:ui-monospace,monospace;font-size:12px}
   .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:2px 4px 2px 0;background:var(--card)}
   .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  /* Formal-framework flow bar (header) */
+  .flowbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px}
+  .flow-step{display:inline-flex;flex-direction:column;line-height:1.15;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card)}
+  .flow-step b{font-size:12px;color:var(--fg)} .flow-step small{font-size:10px;color:var(--muted)}
+  .flow-arr{color:var(--muted);font-size:12px}
+  /* Open-port chips on actor cards */
+  .ports{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:2px 0 8px;padding:0 2px}
+  .port-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-right:3px}
+  .port{display:inline-flex;align-items:center;gap:5px;font-size:11px;border:1px dashed var(--line);border-radius:999px;padding:1px 8px;background:var(--code);color:var(--fg);font-family:ui-monospace,monospace}
+  .port .pdot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+  /* Link view (stage 3) */
+  .lv-head{font-size:13px;font-weight:700;margin:2px 0 4px}
+  .linkview{margin:2px 0 14px}
+  .lv-empty{font-size:12px;color:var(--muted)}
+  .lv-group{margin:9px 0 0}
+  .lv-group-h{font-size:12px;font-weight:700;color:var(--fg);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .lv-proc{font-size:10px;font-weight:700;color:#fff;border-radius:999px;padding:1px 9px;white-space:nowrap}
+  .lv-proc.field{background:var(--fieldc)} .lv-proc.rules{background:var(--rulec)} .lv-proc.mech{background:var(--mechc)}
+  .lv-links{list-style:none;padding:0;margin:4px 0 0}
+  .lv-links li{font-size:12px;padding:2px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .lv-src,.lv-tgt{font-family:ui-monospace,monospace;background:var(--code);padding:1px 6px;border-radius:5px}
+  .lv-arrow{color:var(--muted)} .lv-rel{font-size:11px;color:var(--muted)}
   .ic-wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
   .ic-svg{flex:0 0 auto}
   .ic-side{flex:1;min-width:200px}
@@ -192,10 +214,17 @@
     <h1>Blueprint Studio</h1>
     <button type="button" class="btn-mini" id="open-tab" title="Open this Studio in its own browser tab">Open in new tab &#8599;</button>
   </div>
-  <p class="sub">A backend-neutral blueprint — its initial conditions and model components, laid out to read and poke at. Pick a mechanics engine and run it; results land in the Simulations DB.</p>
+  <p class="sub">Author a cast of <b>actors</b> — cell types and fields, each an open process bigraph whose capabilities are <b>open ports</b> — then compile them to a running simulation. Results land in the Simulations DB.</p>
+  <div class="flowbar" title="The pipeline below: capabilities are declared as open ports, the actors are placed under one domain, the ports are linked and a process is installed on each, and the composite runs.">
+    <span class="flow-step"><b>Actors</b><small>open ports</small></span><span class="flow-arr">▸</span>
+    <span class="flow-step"><b>Place</b><small>one domain</small></span><span class="flow-arr">▸</span>
+    <span class="flow-step"><b>Link + install</b><small>wire ports · attach processes</small></span><span class="flow-arr">▸</span>
+    <span class="flow-step"><b>Run</b><small></small></span><span class="flow-arr">▸</span>
+    <span class="flow-step"><b>Results</b><small></small></span>
+  </div>
 
   <section class="stage" id="stage-actors">
-  <h2 class="stage-h"><span class="stage-n">1</span> Actors <span class="stage-sub">— create from templates, edit capabilities</span></h2>
+  <h2 class="stage-h"><span class="stage-n">1</span> Actors <span class="stage-sub">— open process bigraphs; each capability is an open port</span></h2>
   <div class="card">
     <label for="tpl">Start from</label>
     <select id="tpl">
@@ -213,12 +242,12 @@
   <!-- ACTORS PANEL (actor-centric authoring; Compile writes the blueprint YAML below) -->
   <div class="card" id="actors-panel">
     <strong>Actors</strong><span id="actor-count" class="ac-count"></span>
-    <span class="hint">Each cell type is an actor. Click one to edit its capabilities, then <strong>Compile</strong> to write the blueprint below.</span>
+    <span class="hint">Each cell type is an actor; each capability is an open port. Click one to edit its ports, then <strong>Place &#8595;</strong> to lay the actors under one domain and write the blueprint below.</span>
     <div id="cap-ref-host"></div>
     <div style="margin-top:8px">
       <select id="actor-pick"></select>
       <button class="addbtn" id="actor-add" style="margin-top:0">+ Add</button>
-      <button class="addbtn" id="actor-compile" style="margin-top:0">Compile &#8595;</button>
+      <button class="addbtn" id="actor-compile" style="margin-top:0" title="Place the actors under one domain (the place graph) and write the assembled blueprint below">Place &#8595;</button>
     </div>
     <div id="actor-cards"></div>
     <div id="actor-diags"></div>
@@ -227,7 +256,7 @@
   </section>
 
   <section class="stage" id="stage-assemble">
-  <h2 class="stage-h"><span class="stage-n">2</span> Assemble simulation <span class="stage-sub">— environment + initial state; Compile &#8595; writes the blueprint</span></h2>
+  <h2 class="stage-h"><span class="stage-n">2</span> Place <span class="stage-sub">— put the actors under one domain (the place graph); their ports stay open. Environment + initial state; <strong>Place &#8595;</strong> writes the blueprint</span></h2>
   <!-- view toggle -->
   <div class="tabs">
     <button class="tab sel" data-v="structured">Structured view</button>
@@ -277,7 +306,7 @@
   </section>
 
   <section class="stage" id="stage-compile">
-  <h2 class="stage-h"><span class="stage-n">3</span> Compile <span class="stage-sub">— engine + subcellular; build the executable process-bigraph composite</span></h2>
+  <h2 class="stage-h"><span class="stage-n">3</span> Link + install <span class="stage-sub">— wire the open ports to their counterparts and install a process on each link, plus one mechanics substrate; build the executable composite</span></h2>
   <div class="card">
     <label>Mechanics engine</label>
     <div class="engines">
@@ -298,15 +327,18 @@
     </div>
     <p class="hint" id="subcell-hint">A per-cell intracellular model runs inside every <span id="subcell-type">epithelial</span> cell on the same blueprint, coupled to a field and feeding back on the cell (growth / division).</p>
 
+    <div class="lv-head" style="margin-top:18px">Link graph <span class="muted" style="font-weight:400">— each open port wired to its counterpart, decorated with the process it installs (additive field couplings fuse into one FieldProcess; fates fuse through the RulesProcess arbiter; mechanics is the one shared substrate)</span></div>
+    <div id="link-view" class="linkview"></div>
+
     <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <button type="button" class="run" id="spec-current-btn" onclick="_specCurrent(this)" title="Build the process-bigraph composite for the current engine(s) + edited blueprint — the exact document a run executes, without running it">⬓ Compile → executable composite</button>
+      <button type="button" class="run" id="spec-current-btn" onclick="_specCurrent(this)" title="Link the open ports and install a process on each link + one mechanics substrate — the exact process-bigraph composite a run executes, without running it">⬓ Link + install → executable composite</button>
     </div>
     <div id="spec-current-out"></div>
   </div>
   </section>
 
   <section class="stage" id="stage-run">
-  <h2 class="stage-h"><span class="stage-n">4</span> Run <span class="stage-sub">— run the compiled composite</span></h2>
+  <h2 class="stage-h"><span class="stage-n">4</span> Run <span class="stage-sub">— run the installed composite</span></h2>
   <div class="card">
     <label for="run-name">Name</label>
     <input type="text" id="run-name" value="studio-run" maxlength="60" style="max-width:360px" placeholder="name this run">
@@ -1403,6 +1435,66 @@ function capHint(v){
 }
 // A field= parameter must name a field that exists in the model; rate/strength are
 // numbers; rate_expr is an expression that may use model globals and field['name'].
+// ---- Formal framing: capabilities are open ports; compile = link + install -----
+// The counterpart a capability's port is wired to at Link + install, plus the
+// process that gets installed on that link (field couplings -> FieldProcess;
+// fate/interaction -> RulesProcess; mechanics -> the shared substrate).
+function portLabel(c){
+  const t = c.field || c.target || c.to || c.lineage || "";
+  return actorEsc(c.verb) + (t ? " " + actorEsc(t) : "");
+}
+// A compact row of "open port" chips for an actor card: one per capability, plus
+// the ambient port every actor shares (the mechanics substrate for a cell, the
+// grid for a field). Shown in stages 1-2 as declared-but-unwired ports.
+function portChips(a){
+  const caps = a.capabilities || [];
+  const chips = caps.map(c=>`<span class="port" title="open port — linked to its counterpart at Link + install"><span class="pdot"></span>${portLabel(c)}</span>`).join("");
+  const ambient = (a.kind==="field")
+    ? `<span class="port" title="the field lives on the shared grid"><span class="pdot"></span>grid</span>`
+    : `<span class="port" title="every cell actor shares one mechanics substrate, installed at Link + install"><span class="pdot"></span>ambient</span>`;
+  return `<div class="ports"><span class="port-lbl">open ports</span>${chips}${ambient}</div>`;
+}
+// Derive the link graph from the roster's capabilities. Each capability is an open
+// port that Link + install wires to a counterpart; we group the links by the process
+// that decorates them, which is exactly where the fusion happens.
+function linkGraph(){
+  const fieldLinks = [], ruleLinks = [];
+  actors.forEach(a=>{
+    if(a.kind==="field") return;          // a field's own diffuses/decays are its PDE (the field node itself)
+    const s = a.type_name;
+    (a.capabilities||[]).forEach(c=>{
+      if(c.verb==="secretes")        fieldLinks.push({s, rel:"secretes into", t:c.field});
+      else if(c.verb==="consumes")   fieldLinks.push({s, rel:"takes up", t:c.field});
+      else if(c.verb==="chemotaxis") fieldLinks.push({s:c.field, rel:"gradient sensed by", t:s});
+      else if(c.verb==="kills")      ruleLinks.push({s, rel:"kills", t:c.target});
+      else if(c.verb==="becomes")    ruleLinks.push({s, rel:"becomes", t:c.to});
+      else if(c.verb==="recruited")  ruleLinks.push({s:(c.lineage||"pool")+" pool", rel:"recruits", t:s});
+    });
+  });
+  return {fieldLinks, ruleLinks, nCells: actors.filter(x=>x.kind!=="field").length};
+}
+function _lvList(links){
+  return `<ul class="lv-links">` + links.map(l=>
+    `<li><span class="lv-src">${actorEsc(l.s||"?")}</span><span class="lv-rel">${actorEsc(l.rel)}</span>`
+    + `<span class="lv-arrow">▸</span><span class="lv-tgt">${actorEsc(l.t||"?")}</span></li>`).join("") + `</ul>`;
+}
+// Render the link graph into stage 3. Pure client-side (works on the read-only
+// snapshot too) and re-rendered from renderActors() whenever the roster changes.
+function renderLinkView(){
+  const host = document.getElementById("link-view"); if(!host) return;
+  if(!actors.length){ host.innerHTML = `<div class="lv-empty">No actors yet — the link graph appears once you have a cast in stage 1.</div>`; return; }
+  const g = linkGraph();
+  let out = "";
+  if(g.fieldLinks.length)
+    out += `<div class="lv-group"><div class="lv-group-h">Field couplings <span class="lv-proc field">FieldProcess — fused</span></div>${_lvList(g.fieldLinks)}</div>`;
+  if(g.ruleLinks.length)
+    out += `<div class="lv-group"><div class="lv-group-h">Fate &amp; interaction <span class="lv-proc rules">RulesProcess — fused via arbiter</span></div>${_lvList(g.ruleLinks)}</div>`;
+  out += `<div class="lv-group"><div class="lv-group-h">Mechanics <span class="lv-proc mech">substrate — irreducibly shared</span></div>`
+       + `<ul class="lv-links"><li><span class="lv-rel">all ${g.nCells} cell actor${g.nCells===1?"":"s"} share one mechanics substrate — the engine selected above</span></li></ul></div>`;
+  if(!g.fieldLinks.length && !g.ruleLinks.length)
+    out = `<div class="lv-empty">No capability links yet — add <code>secretes</code> / <code>chemotaxis</code> / <code>becomes</code> … to a cell actor and the wired ports appear here.</div>` + out;
+  host.innerHTML = out;
+}
 function capRefHtml(){
   return `<details class="cap-ref"><summary>Capabilities reference — what each verb does</summary>`
     + `<table class="cap-ref-t"><thead><tr><th>verb</th><th>does</th><th>params</th></tr></thead><tbody>`
@@ -1493,6 +1585,7 @@ function fieldCardHtml(a, i, open, envFields){
        <span class="ac-summary">${summary}</span>
        <button class="xbtn ac-rm" data-i="${i}" data-act="rm" title="Remove this field">&times;</button>
      </div>`;
+  html += portChips(a);
   if(open){
     html +=
     `<div class="ac-body">
@@ -1534,6 +1627,7 @@ function cellCardHtml(a, i, open){
          <span class="ac-summary">${summary}</span>
          <button class="xbtn ac-rm" data-i="${i}" data-act="rm" title="Remove this actor">&times;</button>
        </div>`;
+    html += portChips(a);
     if(open){
       const adhRows = Object.entries(a.adhesion||{}).map(([k,v])=>
         `<span class="ac-adh-row"><code class="ac-adh-k">${actorEsc(k)}</code>`
@@ -1575,6 +1669,7 @@ function renderActors(){
   const box = $("#actor-cards"); box.innerHTML = "";
   const n = actors.length;
   const countEl = $("#actor-count"); if(countEl) countEl.textContent = n ? "("+n+")" : "";
+  renderLinkView();   // keep the stage-3 link graph in sync with the roster
   if(!n){
     box.innerHTML = LIVE
       ? '<div class="ac-empty">No actors yet. Choose a starting blueprint above — its cell types load here — or pick one and press <strong>+ Add</strong>.</div>'
