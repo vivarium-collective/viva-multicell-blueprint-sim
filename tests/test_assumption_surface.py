@@ -195,6 +195,27 @@ def test_recruited_pool_count_explicit_has_no_diagnostic():
     assert not any("latent pool count" in d["message"] for d in res.diagnostics), res.diagnostics
 
 
+def test_field_without_a_field_actor_warns_it_is_env_preserved():
+    cell = Actor.from_dict({"actor": "crawler", "type_name": "A", "size": 25,
+        "capabilities": [{"verb": "chemotaxis", "field": "signal", "strength": 10}]})
+    env = {"domain": {"extent_um": [40, 40], "grid": [40, 40]},
+           "fields": [{"name": "signal", "D": 0.1, "decay": 0.0,
+                       "dynamics": {"dt": 1.0, "substeps": 1}}]}
+    res = actors_to_blueprint([cell], env)
+    assert any(d["severity"] == "warning" and "signal" in d["message"] and "field-actor" in d["message"]
+               for d in res.diagnostics), res.diagnostics
+
+
+def test_field_with_a_field_actor_has_no_env_preserved_warning():
+    signal = Actor.from_dict({"actor": "signal", "type_name": "signal", "kind": "field",
+        "capabilities": [{"verb": "diffuses", "D": 0.1, "dt": 0.2, "substeps": 5},
+                         {"verb": "decays", "rate": 0.0}]})
+    cell = Actor.from_dict({"actor": "crawler", "type_name": "A", "size": 25,
+        "capabilities": [{"verb": "chemotaxis", "field": "signal", "strength": 10}]})
+    res = actors_to_blueprint([cell, signal], {})
+    assert not any("no field-actor" in d["message"] for d in res.diagnostics), res.diagnostics
+
+
 def test_becomes_without_kind_still_authors_a_plain_transition():
     a = Actor.from_dict({"actor": "epi", "type_name": "H", "size": 25,
         "capabilities": [{"verb": "becomes", "to": "I", "rate_expr": "0.3"}]})

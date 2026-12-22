@@ -371,6 +371,11 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
     if not bp["rules"]:
         del bp["rules"]
     if fields:
+        for name in fields:
+            if name not in authored_fields:
+                _diag(diags, "warning", f"fields/{name}",
+                      f"field {name!r}: no field-actor authors it; its PDE is preserved from "
+                      "the environment (not actor-derived)")
         bp["fields"] = list(fields.values())
 
     # Reconcile recruitment with the roster: an ``<lineage>_inflow`` whose target

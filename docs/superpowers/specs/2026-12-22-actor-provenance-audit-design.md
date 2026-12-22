@@ -99,8 +99,18 @@ resistance + systemic_ode) and that a minimal all-actor cast is pure.
    reserve size). Field `decay=0.0` is *not* flagged — the absence of a decays
    capability is correctly the absence of a mechanism (provided-mechanisms-only), not
    an invented one; `dt`/`substeps` are numerical/substrate (stage 5 below).
-4. Every field is a field-actor (drop env-preserved field defs) — closes the
-   field-without-a-field-actor gap for an arbitrary env.
+4. **Field without a field-actor → diagnostic (done).** A compiled field whose name
+   no `kind=field` actor authors has its PDE preserved from the environment; compile
+   now warns ("field 'x': no field-actor authors it; its PDE is preserved from the
+   environment") so the last env-leakage path is visible in the normal pipeline, not
+   only when the audit is run. (Reversing a blueprint lifts every field into a
+   field-actor, so a round-tripped cast like Sego stays warning-free.) This closes the
+   env-leakage story: rules, recruitment and fields all either derive from the cast or
+   are surfaced.
+
+Remaining — substrate configuration, not env-leakage (lower value; the Sego model is
+already pure):
+
 5. Make substrate knobs (temperature/tension/seed, field `dt`/`substeps`) explicit
    substrate config.
 6. Adhesion → symmetric port + totality check (so the substrate never invents a J).
