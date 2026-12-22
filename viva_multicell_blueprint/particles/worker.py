@@ -49,7 +49,7 @@ def main():
             for cid, cell in (req.get("cells") or {}).items():
                 poly = cell["poly"]
                 parts = cell.get("parts") or []
-                seed = step * 1000003 + (abs(hash(cid)) % 9973)
+                seed = smoldyn_cell.cell_seed(step, cid)
                 result[cid] = smoldyn_cell.step_cell(poly, parts, seed=seed, spec=spec)
             out.write(json.dumps({"ok": True, "cells": result}) + "\n"); out.flush()
         except Exception as e:

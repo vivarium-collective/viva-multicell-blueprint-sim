@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import os
 import random
+import zlib
 
 import numpy as np
 from matplotlib.path import Path as MplPath
@@ -164,6 +165,14 @@ def clamp_inside(xy, path, centroid):
         if path.contains_point(q):
             return [float(q[0]), float(q[1])]
     return [float(c[0]), float(c[1])]
+
+
+def cell_seed(step, cid):
+    """The Smoldyn seed for one cell at one step: a function of the step and the cell's id alone.
+
+    Not ``hash(cid)``: Python randomizes string hashes in every process (PYTHONHASHSEED), so the same document
+    would run differently each time. crc32 is the same in every process and on every machine."""
+    return int(step) * 1000003 + zlib.crc32(str(cid).encode()) % 9973
 
 
 def step_cell(poly, parts, seed, spec=None):
