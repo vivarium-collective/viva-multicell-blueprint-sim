@@ -74,7 +74,7 @@ class SmoldynRunner:
         if self._mode == "inproc":
             out = {}
             for cid, c in cells.items():
-                seed = step_idx * 1000003 + (abs(hash(cid)) % 9973)
+                seed = smoldyn_cell.cell_seed(step_idx, cid)
                 out[cid] = smoldyn_cell.step_cell(c["poly"], c.get("parts") or [],
                                                   seed=seed, spec=self.spec)
             return out
