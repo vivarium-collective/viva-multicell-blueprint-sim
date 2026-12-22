@@ -21,6 +21,7 @@ import numpy as np
 
 from process_bigraph import Step
 from .._workspace import assets_path
+from ..compile.base import sorted_cell_ids
 
 
 def _bid_type_from_footprints(*foots) -> dict:
@@ -49,7 +50,7 @@ class DivergenceMetricsStep(Step):
         ks = set(a) & set(b)
         if not ks:
             return {"cpm_vs_coupled_drift": 0.0, "n_cells": len(a or b)}
-        drift = float(np.mean([math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) for k in ks]))
+        drift = float(np.mean([math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) for k in sorted_cell_ids(ks)]))
         return {"cpm_vs_coupled_drift": drift, "n_cells": len(ks)}
 
 
