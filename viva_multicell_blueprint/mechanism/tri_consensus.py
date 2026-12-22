@@ -19,6 +19,7 @@ import numpy as np
 
 from process_bigraph import Step
 
+from ..compile.base import sorted_cell_ids
 from .tri_coupled import W_CPM, W_MUNK, W_VERTEX
 
 
@@ -51,7 +52,7 @@ class TriConsensusStep(Step):
         vp = _posmap(inputs.get("vertex_positions"))
         mp = _posmap(inputs.get("munk_positions"))
         consensus = {}
-        for bid in set(mp) | set(vp) | set(cp):
+        for bid in sorted_cell_ids(set(mp) | set(vp) | set(cp)):   # a set of str ids iterates differently per process
             acc, wsum = np.zeros(2), 0.0
             for src, wt in ((mp, W_MUNK), (vp, W_VERTEX), (cp, W_CPM)):
                 if bid in src:
@@ -95,7 +96,7 @@ class TriMetricsStep(Step):
         if not ks:
             return {"consensus_spread": 0.0, "n_cells": len(cp or vp or mp)}
         vals = []
-        for k in ks:
+        for k in sorted_cell_ids(ks):    # the mean's summation order must not follow the per-process hash order
             ps = [cp[k], vp[k], mp[k]]
             vals.append(max(math.hypot(a[0] - b[0], a[1] - b[1]) for a in ps for b in ps))
         return {"consensus_spread": float(np.mean(vals)), "n_cells": len(ks)}
