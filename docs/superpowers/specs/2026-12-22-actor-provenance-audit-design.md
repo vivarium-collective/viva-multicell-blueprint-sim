@@ -108,11 +108,20 @@ resistance + systemic_ode) and that a minimal all-actor cast is pure.
    env-leakage story: rules, recruitment and fields all either derive from the cast or
    are surfaced.
 
-Remaining — substrate configuration, not env-leakage (lower value; the Sego model is
-already pure):
-
-5. Make substrate knobs (temperature/tension/seed, field `dt`/`substeps`) explicit
-   substrate config.
-6. Adhesion → symmetric port + totality check (so the substrate never invents a J).
+5. **Substrate config made explicit (done).** `mechanics_mapping` is the declared
+   substrate-config home, but it mixes two provenances. The audit now enumerates it
+   key-by-key instead of reporting one opaque `substrate` blob: `const`/`rules_const`
+   (the model globals the rate_exprs reference) are **composition** constants —
+   completing the earlier "globals = shared composition constants" decision — while
+   every backend knob (`tension_scale`, `mcs_per_update`, `mechanics_seed`, the
+   type-mappings, …) is **substrate**. On Sego this moves the `const` globals from an
+   opaque substrate blob into an explicit `mechanics_mapping/const` composition item;
+   the model stays `is_pure`.
+6. **Adhesion totality — checked, no gap (done, by inspection).** `_adhesion_rows`
+   already covers **all 27 active cell-pair contact energies** on Sego (H/I/D/M/NK/CD8
+   among themselves and with medium); the substrate invents no J for any interacting
+   pair. The only unspecified pairs are the dormant latent reserves (off-lattice until
+   recruited, legitimately no contact energy), so a totality *warning* would be pure
+   false-positive noise and is deliberately not added.
 
 Each stage shrinks the surface; the `assumption_surface` test is the regression gate.

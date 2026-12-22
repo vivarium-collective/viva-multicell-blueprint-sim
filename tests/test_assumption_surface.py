@@ -216,6 +216,33 @@ def test_field_with_a_field_actor_has_no_env_preserved_warning():
     assert not any("no field-actor" in d["message"] for d in res.diagnostics), res.diagnostics
 
 
+def test_mechanics_mapping_const_is_composition_and_knobs_are_substrate():
+    # mechanics_mapping mixes model constants (const/rules_const -> composition, the
+    # globals the rate_exprs reference) with backend knobs (-> substrate). The audit
+    # enumerates them explicitly instead of one opaque 'substrate' blob.
+    cell = Actor.from_dict({"actor": "a", "type_name": "A", "size": 25})
+    env = {"domain": {"extent_um": [40, 40], "grid": [40, 40]},
+           "mechanics_mapping": {"const": {"b_h": 0.1, "theta": 0.05},
+                                 "tension_scale": 1.68, "mcs_per_update": 2}}
+    surf = assumption_surface([cell], env)
+    by_path = {i.path: i.provenance for i in surf.items}
+    assert by_path.get("mechanics_mapping/const") == "composition", by_path
+    assert by_path.get("mechanics_mapping/tension_scale") == "substrate", by_path
+    assert by_path.get("mechanics_mapping/mcs_per_update") == "substrate", by_path
+    # nothing in mechanics_mapping is an assumption (composition + substrate only)
+    assert all(p in ("composition", "substrate")
+               for pa, p in by_path.items() if pa.startswith("mechanics_mapping")), by_path
+
+
+def test_mechanics_const_keeps_sego_pure():
+    # the Sego const globals classify as composition, so the model stays is_pure
+    actors = blueprint_to_actors(_sego_bp())
+    surf = assumption_surface(actors, _sego_bp())
+    assert surf.is_pure
+    assert any(i.path == "mechanics_mapping/const" and i.provenance == "composition"
+               for i in surf.items), [(i.path, i.provenance) for i in surf.items]
+
+
 def test_becomes_without_kind_still_authors_a_plain_transition():
     a = Actor.from_dict({"actor": "epi", "type_name": "H", "size": 25,
         "capabilities": [{"verb": "becomes", "to": "I", "rate_expr": "0.3"}]})

@@ -177,8 +177,26 @@ def assumption_surface(actors: list[Actor], environment: dict | None = None) -> 
         items.append(ProvItem("initial_state", COMPOSITION,
                               "where the actors are placed (the composition)"))
 
-    # substrate — the installed mechanics backend form.
-    if bp.get("mechanics_mapping") or bp.get("mechanics"):
+    # mechanics_mapping — the explicit substrate config. It mixes two provenances:
+    # the model constants the rate_exprs reference (`const`/`rules_const`) are shared
+    # COMPOSITION constants (declared once, like the domain); every other key is a
+    # SUBSTRATE knob (backend physics / type-mapping). Enumerate them rather than
+    # reporting one opaque blob, so the installed physics is explicit and auditable.
+    mm = bp.get("mechanics_mapping")
+    if isinstance(mm, dict):
+        for key in sorted(mm):
+            if key in ("const", "rules_const"):
+                n = len(mm[key]) if isinstance(mm[key], dict) else 0
+                items.append(ProvItem(f"mechanics_mapping/{key}", COMPOSITION,
+                                      f"{n} shared model constants the rate_exprs reference"))
+            elif key in ("types", "vertex", "vertex_overlay_types"):
+                items.append(ProvItem(f"mechanics_mapping/{key}", SUBSTRATE,
+                                      "substrate type-mapping (how actors bind to the backend)"))
+            else:
+                items.append(ProvItem(f"mechanics_mapping/{key}", SUBSTRATE,
+                                      "declared substrate knob (pinned in mechanics_mapping)"))
+    # the installed mechanics backend itself (the substrate form).
+    if mm or bp.get("mechanics"):
         items.append(ProvItem("mechanics", SUBSTRATE,
                               "the installed mechanics substrate (backend form)"))
 
