@@ -88,6 +88,14 @@ def _field_verb(actor: Actor, cap: dict, fields: dict, diags: list, idx: int) ->
     fields[name].setdefault(list_key, []).append({"type": actor.type_name, value_key: cap[value_key]})
 
 
+# A `becomes` capability authors a state transition. Its optional ``kind`` selects
+# the rule type: a plain ``transition``, or a density-dependent variant the engine
+# knows (``allee`` = loss when under-dense, ``recovery`` = regrowth when over-dense).
+# These were previously env-preserved rules; carrying them on the actor makes them
+# derive from the cast instead of riding along from the environment.
+_BECOMES_KINDS = ("transition", "allee", "recovery")
+
+
 def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> None:
     path = f"actors/{actor.actor}/capabilities/{idx}"
     missing = [k for k in (("target", "rate_expr") if cap["verb"] == "kills" else ("to", "rate_expr"))
@@ -96,11 +104,65 @@ def _rule_verb(actor: Actor, cap: dict, rules: list, diags: list, idx: int) -> N
         _diag(diags, "error", path, f"{cap['verb']} missing {missing}")
         return
     if cap["verb"] == "kills":
+        to = cap.get("to")
+        if not to:
+            to = "D"
+            _diag(diags, "warning", path,
+                  "kills: target state defaulted to 'D' (dead); declare `to` to make the "
+                  "death target explicit")
         rules.append({"type": "kill", "killer": actor.type_name, "target": cap["target"],
-                      "to": cap.get("to") or "D", "rate_expr": cap["rate_expr"]})
+                      "to": to, "rate_expr": cap["rate_expr"]})
     else:
-        rules.append({"type": "transition", "from": actor.type_name, "to": cap["to"],
+        kind = cap.get("kind", "transition")
+        if kind not in _BECOMES_KINDS:
+            _diag(diags, "error", path,
+                  f"becomes: unknown kind {kind!r} (expected one of {list(_BECOMES_KINDS)})")
+            return
+        rules.append({"type": kind, "from": actor.type_name, "to": cap["to"],
                       "rate_expr": cap["rate_expr"]})
+
+
+def _senses_verb(actor: Actor, cap: dict, senses: dict, diags: list, idx: int) -> None:
+    """A `senses` capability computes a per-cell scalar from fields (a 'resistance'
+    rule: ``{scalar, rate_expr}``, no from/to). Every cell carries it; identical
+    capabilities dedup into one rule, while two definitions of the same scalar are a
+    conflict (an error), never a silent pick."""
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    missing = [k for k in ("scalar", "rate_expr") if k not in cap]
+    if missing:
+        _diag(diags, "error", path, f"senses missing {missing}")
+        return
+    scalar, rate_expr = cap["scalar"], cap["rate_expr"]
+    prior = senses.get(scalar, "__absent__")
+    if prior == "__absent__":
+        senses[scalar] = {"rate_expr": rate_expr, "path": path}
+    elif prior is None:
+        return  # already conflicted and dropped
+    elif prior["rate_expr"] != rate_expr:
+        _diag(diags, "error", path,
+              f"senses: scalar {scalar!r} defined two ways ({prior['rate_expr']!r} at "
+              f"{prior['path']} vs {rate_expr!r}); dropped")
+        senses[scalar] = None
+    # identical duplicate -> dedup, nothing to do
+
+
+def _recruit_price_ode(actor: Actor, cap: dict, acc: dict, diags: list, idx: int) -> None:
+    """Collect an actor-authored systemic ``price_ode`` from a `recruited` capability.
+    All recruited actors share one systemic_ode, so identical declarations dedup and a
+    genuine disagreement is an error — never a silent pick."""
+    po = cap.get("price_ode")
+    if not po:
+        return
+    path = f"actors/{actor.actor}/capabilities/{idx}"
+    if not isinstance(po, dict):
+        _diag(diags, "error", path, "recruited: price_ode must be a mapping")
+        return
+    if acc["value"] is None:
+        acc["value"], acc["path"] = po, path
+    elif acc["value"] != po:
+        _diag(diags, "error", path,
+              f"recruited: price_ode declared two ways (vs {acc['path']}); dropped")
+        acc["conflict"] = True
 
 
 def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> None:
@@ -117,7 +179,12 @@ def _recruit_verb(actor: Actor, cap: dict, bp: dict, diags: list, idx: int) -> N
     # and systemic_ode exactly as authored. Only scaffold when they are absent.
     if imm.get(inflow_key) == actor.type_name:
         return
-    pool = {**_DEFAULT_POOL, **(cap.get("latent_pool") or {})}
+    latent = cap.get("latent_pool") or {}
+    pool = {**_DEFAULT_POOL, **latent}
+    if "count" not in latent:
+        _diag(diags, "warning", path,
+              f"recruited: latent pool count defaulted to {_DEFAULT_POOL['count']}; declare "
+              "latent_pool.count to make the reserve size explicit")
     init = bp.setdefault("initial_state", {})
     blocks = init.setdefault("extra_blocks", [])
     try:
@@ -238,7 +305,19 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
         authored_fields.add(a.type_name)
         _field_actor(a, fields, diags)   # last-wins: a later duplicate overwrites
 
+    # Author the shared systemic_ode from the recruited capabilities' price_ode BEFORE
+    # the main loop, so recruitment economics derives from the actors and _recruit_verb
+    # sees systemic_ode already present (and skips the DEFAULT_PRICE_ODE injection).
+    price_ode_acc: dict = {"value": None, "path": None, "conflict": False}
+    for a in cells:
+        for i, cap in enumerate(a.capabilities):
+            if cap.get("verb") == "recruited":
+                _recruit_price_ode(a, cap, price_ode_acc, diags, i)
+    if price_ode_acc["value"] is not None and not price_ode_acc["conflict"]:
+        bp["systemic_ode"] = copy.deepcopy(price_ode_acc["value"])
+
     cell_types, rules = [], []
+    senses: dict[str, dict | None] = {}
     for a in cells:
         ct = {"name": a.type_name, "target_size": a.size}
         if a.mobile is not None:
@@ -250,16 +329,27 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
                 _field_verb(a, cap, fields, diags, i)
             elif verb in ("kills", "becomes"):
                 _rule_verb(a, cap, rules, diags, i)
+            elif verb == "senses":
+                _senses_verb(a, cap, senses, diags, i)
             elif verb == "recruited":
                 _recruit_verb(a, cap, bp, diags, i)
             else:
                 _diag(diags, "error", f"actors/{a.actor}/capabilities/{i}", f"unknown verb {verb!r}")
 
+    # Emit one 'resistance' rule per sensed scalar (deduped across cells); lead the
+    # generated block with them so per-cell scalars are defined before the rate_exprs
+    # (allee/recovery) that read them — matching the authored-blueprint ordering.
+    resistance_rules = [{"type": "resistance", "scalar": s, "rate_expr": v["rate_expr"]}
+                        for s, v in senses.items() if v is not None]
+    rules = resistance_rules + rules
+
     bp["cell_types"] = cell_types
     bp["adhesion"] = _adhesion_rows(cells, type_names, diags)
-    # Preserve rules the actor model doesn't own (resistance/allee/recovery/…);
-    # regenerate only the kill/transition rules that actor capabilities author.
-    preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in ("kill", "transition")]
+    # Regenerate every rule type the capabilities authored (always kill/transition,
+    # plus allee/recovery via becomes+kind and resistance via senses); preserve from
+    # the environment only rule types no actor owns.
+    authored_types = {r.get("type") for r in rules} | {"kill", "transition"}
+    preserved_rules = [r for r in (bp.get("rules") or []) if r.get("type") not in authored_types]
     # Reconcile PRESERVED rules (allee/recovery/resistance/…) against the roster: drop
     # one that references a type no actor defines, so deleting a cell type can't leave a
     # dangling preserved rule behind. Generated kill/transition rules come from
@@ -281,6 +371,11 @@ def actors_to_blueprint(actors: list[Actor], environment: dict | None = None) ->
     if not bp["rules"]:
         del bp["rules"]
     if fields:
+        for name in fields:
+            if name not in authored_fields:
+                _diag(diags, "warning", f"fields/{name}",
+                      f"field {name!r}: no field-actor authors it; its PDE is preserved from "
+                      "the environment (not actor-derived)")
         bp["fields"] = list(fields.values())
 
     # Reconcile recruitment with the roster: an ``<lineage>_inflow`` whose target

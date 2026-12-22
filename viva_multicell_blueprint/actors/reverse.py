@@ -12,6 +12,8 @@ in the environment and is preserved by Compile.
 """
 from __future__ import annotations
 
+import copy
+
 from ..blueprint.v2 import normalize_to_flat
 from .compile import LINEAGES, _FIELD_VERBS
 from .model import Actor
@@ -55,20 +57,39 @@ def blueprint_to_actors(blueprint: dict | None) -> list[Actor]:
                 if t in caps:
                     caps[t].append({"verb": verb, "field": fname, value_key: entry.get(value_key)})
 
-    # kill/transition rules -> capabilities (other rule kinds stay in the environment)
+    # kill -> kills; transition/allee/recovery -> becomes (density-dependent kinds
+    # carry a `kind` tag). Other rule kinds (e.g. resistance) stay in the environment.
     for r in bp.get("rules") or []:
         if r.get("type") == "kill" and r.get("killer") in caps:
             caps[r["killer"]].append({"verb": "kills", "target": r.get("target"),
                                       "to": r.get("to"), "rate_expr": r.get("rate_expr")})
-        elif r.get("type") == "transition" and r.get("from") in caps:
-            caps[r["from"]].append({"verb": "becomes", "to": r.get("to"), "rate_expr": r.get("rate_expr")})
+        elif r.get("type") in ("transition", "allee", "recovery") and r.get("from") in caps:
+            cap = {"verb": "becomes", "to": r.get("to"), "rate_expr": r.get("rate_expr")}
+            if r["type"] != "transition":
+                cap["kind"] = r["type"]
+            caps[r["from"]].append(cap)
+
+    # resistance rules compute a per-cell scalar for every cell (no `from`): give every
+    # cell the `senses` capability; compile dedups the identical ones into one rule.
+    for r in bp.get("rules") or []:
+        if r.get("type") == "resistance" and r.get("scalar"):
+            for n in caps:
+                caps[n].append({"verb": "senses", "scalar": r["scalar"],
+                                "rate_expr": r.get("rate_expr")})
+
+    # The single shared systemic_ode is lifted onto every recruited capability as
+    # price_ode, so recruitment economics round-trips from the actors (compile dedups).
+    sys_ode = bp.get("systemic_ode")
 
     actors: list[Actor] = []
     for ct in cell_types:
         n = ct["name"]
         cap_list = list(caps[n])
         if n in recruited:
-            cap_list.append({"verb": "recruited", "lineage": recruited[n]})
+            cap = {"verb": "recruited", "lineage": recruited[n]}
+            if isinstance(sys_ode, dict):
+                cap["price_ode"] = copy.deepcopy(sys_ode)
+            cap_list.append(cap)
         actors.append(Actor(
             actor=_slug(n), type_name=n, size=ct.get("target_size"), label=n,
             mobile=ct.get("mobile"),
