@@ -88,6 +88,22 @@ def test_recruit_inflow_is_actor_when_env_is_silent():
     assert cls.get("systemic_ode") == "compile_default", "injected default ODE is compile_default"
 
 
+def test_field_authored_by_a_field_actor_is_actor():
+    # §5.4 field direction: a field a field-actor authors leaves Σ and becomes actor
+    # (field and PDE both). This backs study 5 (authoring `signal` as a field-actor);
+    # mirrors the recruit case, which the Sego env fills (environment) above.
+    bare_env = {
+        "domain": {"extent_um": [40, 40], "grid_resolution_um": 1},
+        "initial_state": {"cells": []},
+    }
+    cast = [load_actor("epithelium"), load_actor("chemokine")]
+    bp = actors_to_blueprint(cast, bare_env).blueprint
+    cls = classify_blueprint(cast, bare_env, bp)
+    assert cls["fields/chemokine"] == "actor", "a field-actor authors its field"
+    assert cls["fields/chemokine/pde"] == "actor", "...and its PDE"
+    assert "fields/chemokine" not in assumption_surface(cls), "an authored field leaves Σ"
+
+
 def test_sigma_is_nonempty_and_includes_preserved_biology():
     bp, cls = _compiled()
     sigma = assumption_surface(cls)

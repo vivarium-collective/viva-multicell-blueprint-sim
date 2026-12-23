@@ -10,13 +10,17 @@ import pathlib
 
 import yaml
 
-from viva_multicell_blueprint.actors import load_actor
+from viva_multicell_blueprint.actors import actors_to_blueprint, load_actor
 from viva_multicell_blueprint.actors.formalism_figs import (
     actor_open_bigraph,
     composite_after,
     composition_before,
     sigma_panel,
     verb_rewrite,
+)
+from viva_multicell_blueprint.actors.provenance_class import (
+    assumption_surface,
+    classify_blueprint,
 )
 
 _FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "influenza_sego2022.yaml"
@@ -66,3 +70,20 @@ def test_sigma_panel_marks_preserved_biology_as_a_site():
     # an environment-preserved element (a field the env fills) is an open site in Σ.
     gd = sigma_panel([load_actor("epithelium")], ENV)
     assert any(n.get("site") and "fields" in str(n.get("path")) for n in _nodes(gd))
+
+
+def test_sigma_panel_draws_exactly_the_assumption_surface():
+    # The drawn sites+templates must equal |Σ| so the figure matches the count the
+    # caption/claim states (a field and its PDE are two Σ elements → two drawn sites),
+    # and every node must carry a readable, single-token label (the path leaf is what
+    # renders; a bare index reads as "0" and a space splits into stray text runs).
+    # Use the full cast so adhesion/cell_types/rules indices are all exercised.
+    actors = [load_actor(a) for a in ("epithelium", "phagocyte", "cytotoxic_lymphocyte")]
+    bp = actors_to_blueprint(actors, ENV).blueprint
+    sigma = assumption_surface(classify_blueprint(actors, ENV, bp))
+    gd = sigma_panel(actors, ENV)
+    marked = [n for n in _nodes(gd) if n.get("site") or n.get("template")]
+    assert len(marked) == len(sigma), f"drawn Σ sites {len(marked)} != |Σ| {len(sigma)}"
+    leaves = [str(n["path"][-1]) for n in _nodes(gd)]
+    assert not any(leaf.isdigit() for leaf in leaves), f"bare-index labels: {[l for l in leaves if l.isdigit()]}"
+    assert not any(" " in leaf for leaf in leaves), f"space-split labels: {[l for l in leaves if ' ' in l]}"

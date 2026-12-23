@@ -146,23 +146,54 @@ def verb_rewrite(actor: Actor, capability: dict) -> tuple[dict, dict, str]:
     return side([tau]), side([tau]), verb or "\u21d2"
 
 
+def _sigma_leaf(parts: list[str], bp: dict) -> str:
+    """A readable label for a blueprint element (the path leaf is what renders).
+
+    Index-addressed elements (``cell_types/0``, ``rules/2``) would otherwise draw
+    as a bare integer; resolve them to the cell-type name / rule type, and name a
+    field's PDE after its field so it reads as a distinct Σ element.
+    """
+    # A space in a label makes graphviz position each word as its own text run
+    # (a stray "pde"/"2" in the SVG), so joiners here are space-free.
+    head = parts[0]
+    try:
+        if head == "cell_types":
+            return str(bp["cell_types"][int(parts[1])].get("name", parts[-1]))
+        if head == "rules":
+            return str(bp["rules"][int(parts[1])].get("type", parts[-1]))
+        if head == "adhesion":
+            adh = bp["adhesion"][int(parts[1])]
+            return f"{adh.get('a', '?')}/{adh.get('b', '?')}"
+        if head == "fields" and parts[-1] == "pde":
+            return f"{parts[1]}/pde"
+    except (ValueError, IndexError, KeyError, TypeError):
+        pass
+    return parts[-1]
+
+
 def sigma_panel(actors: list[Actor], environment: dict) -> dict:
     """The "after" graph with each element styled by its provenance π — a drawing of Σ.
 
     Environment-preserved elements are open sites (□, the env fills the hole);
     compiler-injected defaults are template placeholders; actor/composition/
-    substrate elements are bound. Σ is exactly the marked part.
+    substrate elements are bound. Σ is exactly the marked part, and every element
+    is drawn — a field and its PDE are two sites — so the drawn surface matches |Σ|.
     """
     bp = actors_to_blueprint(actors, environment).blueprint
     cls = classify_blueprint(actors, environment, bp)
 
     state_nodes = []
+    used: set[tuple] = set()
     for path, klass in sorted(cls.items()):
-        # The field node stands for its PDE; drop the redundant `.../pde` leaf.
-        if path.endswith("/pde"):
-            continue
         parts = path.split("/")
-        node = _state(parts[-1], path=tuple(parts))
+        leaf = _sigma_leaf(parts, bp)
+        # keep a field's PDE a sibling of the field (under `fields`), not nested in it.
+        prefix = ("fields",) if (parts[0] == "fields" and parts[-1] == "pde") else tuple(parts[:-1])
+        npath = prefix + (leaf,)
+        if npath in used:  # distinct nodes for repeated types (e.g. two kill rules)
+            npath = prefix + (f"{leaf}/{parts[-1]}",)
+        used.add(npath)
+        node = _state(npath[-1], path=npath)
         if klass == ENVIRONMENT:
             node["site"] = True
         elif klass == COMPILE_DEFAULT:
