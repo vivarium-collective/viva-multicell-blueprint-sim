@@ -19,7 +19,7 @@ from viva_multicell_blueprint.actors.formalism_figs import (
     verb_rewrite,
 )
 
-_FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "atlas_1_epithelium.yaml"
+_FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "influenza_sego2022.yaml"
 ENV = yaml.safe_load(_FIXTURE.read_text())
 
 
